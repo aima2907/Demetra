@@ -65,7 +65,7 @@ export default function AutomationStatusCard({
               'Proteksi fail-safe aktif. Semua pompa dinonaktifkan untuk mencegah kerusakan alat.'
             : isManual
             ? `Kendali manual aktif. Sistem dibatasi maksimal ${manualTimeoutSeconds} detik sebelum otomatis kembali ke AUTO.`
-            : 'Sistem menjalankan siklus Alternate Wetting and Drying (AWD) berdasarkan level air, kelembapan tanah, hujan lokal, dan prakiraan cuaca.'}
+            : 'Sistem menjalankan siklus irigasi Demetra berdasarkan level air, kelembapan tanah, hujan lokal, dan prakiraan cuaca.'}
         </p>
 
         {isManual && manualCountdown > 0 && (

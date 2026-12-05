@@ -1,17 +1,25 @@
 /**
- * Definisi tipe data TypeScript untuk sistem Demetra (Smart Irrigation AWD).
- * Mengacu pada §12 (Firmware/MQTT) dan §13 / §13.1 (Website & Weather API).
+ * Definisi tipe data TypeScript untuk sistem DEMETRA (Smart Irrigation Sawah AWD).
+ * Mengacu pada PRD-WEBSITE-DEMETRA.md v1.1 (4 Desember 2026).
  */
 
 export type ControlMode = 'AUTO' | 'MANUAL';
 
-// USULAN: perlu ditambah di backend (pemisahan state mesin dari mode kontrol & fault)
+// Mode/State aktual firmware (§9 & §15)
 export type MachineState = 'IDLE' | 'FILLING' | 'DRAINING' | 'MANUAL' | 'FAULT';
 
-// USULAN: perlu ditambah di backend (status LWT dari topik sawah/<id>/status)
+// Fault firmware (§9)
+export type FirmwareFaultCode = 'NONE' | 'ULTRASONIC_RANGE' | 'SENSOR_FAIL' | 'RUNTIME_LIMIT' | null;
+
 export type DeviceOnlineStatus = 'ONLINE' | 'OFFLINE';
 
 export type WsConnectionStatus = 'CONNECTED' | 'CONNECTING' | 'DISCONNECTED';
+
+// Kebijakan operasi STOP / GO (§9)
+export type StopGoStatus = 'GO' | 'STOP';
+
+// Konteks pemasangan alat (§3)
+export type DeploymentContext = 'MINIATUR' | 'LAPANGAN';
 
 export interface SensorReadTimestamps {
   hc_sr04: string;
@@ -27,9 +35,6 @@ export interface RawSensorSnapshot {
   flow_lpm: number;
 }
 
-/**
- * Payload telemetri realtime (§12 + field usulan untuk UI & evaluasi).
- */
 export interface TelemetryPayload {
   level_cm: number | null;
   soil_pct: number | null;
@@ -41,17 +46,10 @@ export interface TelemetryPayload {
   pump_out: boolean;
   mode: ControlMode;
   fault: string | null;
-
-  // USULAN: perlu ditambah di backend
   state: MachineState;
-  // USULAN: perlu ditambah di backend
   reason: string;
-  // USULAN: perlu ditambah di backend
   timestamp: string;
-  // USULAN: perlu ditambah di backend
   rssi: number;
-
-  // Tambahan pendukung tampilan & kalibrasi (§11 & LWT §12)
   device_status: DeviceOnlineStatus;
   last_online_at: string;
   rain_ao_pct: number;
@@ -59,6 +57,12 @@ export interface TelemetryPayload {
   pump_runtime_s: number;
   sensor_timestamps: SensorReadTimestamps;
   raw?: RawSensorSnapshot;
+  // Tambahan kontrak PRD (§8 & §9)
+  device_id?: string;
+  deployment_context?: DeploymentContext;
+  stop_go_confirmed?: StopGoStatus;
+  season_version?: number;
+  firmware_supports_ack?: boolean;
 }
 
 export type HistoryRangeId = '1h' | '6h' | '24h' | '7d';
@@ -74,9 +78,7 @@ export interface HistoryPoint {
   pump_in: boolean;
   pump_out: boolean;
   offline?: boolean;
-  // USULAN: perlu ditambah di backend
   state?: MachineState;
-  // USULAN: perlu ditambah di backend
   reason?: string;
 }
 
@@ -87,7 +89,16 @@ export interface HistoryResponse {
   points: HistoryPoint[];
 }
 
+// Jenis log minimum PRD §10 + dukungan kompatibilitas lama
 export type EventType =
+  | 'pump_on'
+  | 'pump_off'
+  | 'rain'
+  | 'forecast_hold'
+  | 'fault'
+  | 'boot'
+  | 'config'
+  | 'device_status'
   | 'RAIN_DETECTED'
   | 'PUMP_DEFERRED'
   | 'AUTO_CUT'
@@ -98,20 +109,21 @@ export type EventType =
 
 export interface EventLogItem {
   id: string;
-  // USULAN: perlu ditambah di backend (waktu kejadian ISO-8601 WIB)
   timestamp: string;
   type: EventType;
   message: string;
   source?: string;
+  mode?: MachineState | ControlMode;
+  telemetry_id?: number | string | null;
 }
 
 export interface WeatherSlot {
   slot_time: string;
   hour_label: string;
-  temp_c: number;
+  temp_c: number | null;
   tp_mm: number | null;
   prob_pct: number | null;
-  desc_id: string;
+  desc_id: string | null;
   icon: 'sun' | 'partly-cloudy' | 'cloud' | 'rain' | 'storm' | 'moon';
 }
 
@@ -131,9 +143,11 @@ export interface WeatherForecast {
   slots_6h: WeatherSlot[];
   slots_24h: WeatherSlot[];
   error_message?: string | null;
+  source_updated_at?: string | null;
 }
 
 export interface ThresholdSettings {
+  target_cm?: number;
   fill_on_cm: number;
   fill_off_cm: number;
   drain_on_cm: number;
@@ -141,6 +155,9 @@ export interface ThresholdSettings {
   soil_dry_pct: number;
   max_runtime_minutes: number;
   manual_timeout_seconds: number;
+  min_on_ms?: number;
+  min_off_ms?: number;
+  max_runtime_ms?: number;
 }
 
 export interface CalibrationSettings {
@@ -149,6 +166,8 @@ export interface CalibrationSettings {
   offset_dasar: number;
   rain_threshold: number;
   flow_lpm: number;
+  pending_device_sync?: boolean;
+  updated_at?: string;
 }
 
 export interface SystemSettings {
@@ -159,26 +178,34 @@ export interface SystemSettings {
 export type CommandAction =
   | 'pump_in'
   | 'pump_out'
+  | 'reset'
+  | 'reset_fault'
+  | 'stop'
+  | 'go'
   | 'mode_auto'
   | 'mode_manual'
-  | 'emergency_stop'
-  | 'reset_fault';
+  | 'emergency_stop';
+
+export type CommandAckStatus = 'requested' | 'pending' | 'applied' | 'rejected' | 'unconfirmed_offline';
 
 export interface CommandRequest {
   action: CommandAction;
   value: boolean;
-  // USULAN: perlu ditambah di backend
+  command_id?: string;
+  season_version?: number;
   timestamp?: string;
 }
 
 export interface CommandResponse {
   accepted: boolean;
   status: 'acknowledged' | 'rejected';
+  ack_status?: CommandAckStatus;
+  command_id?: string;
   message: string;
   action: CommandAction;
   value: boolean;
-  // USULAN: perlu ditambah di backend
   state?: MachineState;
+  timestamp?: string;
 }
 
 export interface ForecastEvaluationRow {
@@ -226,7 +253,60 @@ export interface PlantingAdvice {
   disclaimer: string;
 }
 
-export interface AuthLoginResponse {
-  token: string;
-  expires_in_seconds: number;
+// --- Entitas Petak & Tanaman (PRD §3, §5, §6, §9, §10) ---
+
+export type CropId = 'padi' | 'jagung' | 'kacang_hijau' | 'krai_timun';
+export type CropVerdict = 'layak dipertimbangkan' | 'ada syarat' | 'data belum cukup';
+export type IrrigationAvailability = 'cukup' | 'terbatas' | 'tidak_ada' | 'belum_tahu';
+export type DrainageCapability = 'baik' | 'sedang' | 'buruk' | 'belum_tahu';
+
+export interface PlotProfile {
+  id: string;
+  name: string;
+  adm4: string;
+  village_name: string;
+  latitude: number;
+  longitude: number;
+  planned_month: string; // YYYY-MM atau nama bulan
+  irrigation_availability: IrrigationAvailability;
+  drainage_capability: DrainageCapability;
+  deployment_context: DeploymentContext;
+  device_id: string | null;
+  updated_at: string;
+}
+
+export interface CropComparisonItem {
+  crop_id: CropId;
+  crop_name: string;
+  is_local_option?: boolean;
+  verdict: CropVerdict;
+  plot_data_used: string[];
+  reason: string;
+  conditions_or_questions: string[];
+  reference_title: string;
+  reference_detail: string;
+}
+
+export interface PlotRecommendationResponse {
+  plot_id: string;
+  rule_version: string;
+  assessed_month: string;
+  assessed_at: string;
+  data_source_note: string;
+  items: CropComparisonItem[];
+}
+
+export interface SeasonState {
+  plot_id: string;
+  active_crop: CropId | null;
+  active_crop_label: string | null;
+  season_version: number;
+  started_at: string | null;
+  ended_at: string | null;
+  stop_go_requested: StopGoStatus;
+  stop_go_confirmed: StopGoStatus;
+  confirmed_crop_policy: CropId | null;
+  device_id: string;
+  deployment_context: DeploymentContext;
+  pending_confirmation: boolean;
 }

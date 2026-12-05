@@ -40,7 +40,7 @@ export default function WaterLevelVisualizer({
         <div>
           <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
             <Droplet className="w-4 h-4 text-sky-600" />
-            <span>Visualisasi Tabung AWD</span>
+            <span>Visualisasi Tabung Demetra</span>
           </h3>
           <p className="text-xs text-slate-400">
             Penampang ketinggian air dalam tabung ukur sawah (mendukung level negatif)
@@ -167,7 +167,7 @@ export default function WaterLevelVisualizer({
                 : isLow
                 ? 'Air Rendah (Perlu Pengisian)'
                 : isTargetZone
-                ? 'Zona Optimal AWD'
+                ? 'Zona Optimal Demetra'
                 : 'Di Atas Target'}
             </span>
           </div>

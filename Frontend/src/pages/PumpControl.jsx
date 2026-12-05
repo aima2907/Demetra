@@ -5,14 +5,14 @@ import Badge from '../components/common/Badge';
 import StateBadge from '../components/common/StateBadge';
 import PumpCard from '../components/cards/PumpCard';
 import PumpConfirmModal from '../components/modals/PumpConfirmModal';
-import AuthLoginCard from '../components/common/AuthLoginCard';
 import { LoadingState, ErrorState, EmptyState } from '../components/common/StatusStates';
+import { formatTimeWIB } from '../utils/formatters';
 import {
   ShieldCheck,
   AlertOctagon,
   Timer,
   Lock,
-  LogOut,
+  Play,
   CheckCircle2,
   XCircle,
   RotateCcw,
@@ -23,15 +23,14 @@ export default function PumpControl() {
     telemetry,
     telemetryLoading,
     telemetryError,
+    isTelemetryStale,
+    telemetryAgeSeconds,
     settings,
-    isAuthenticated,
-    authLoading,
-    authError,
-    loginControl,
-    logoutControl,
-    sendPumpCommand,
+    seasonState,
+    lastCommandRequest,
     lastCommandResponse,
     commandPending,
+    sendPumpCommand,
     clearCommandResponse,
     reloadAll,
   } = useSystem();
@@ -65,29 +64,24 @@ export default function PumpControl() {
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="py-6 space-y-4">
-        <AuthLoginCard
-          onLogin={loginControl}
-          loading={authLoading}
-          error={authError}
-        />
-      </div>
-    );
-  }
-
   const thresholds = settings.thresholds;
-  const isOffline = telemetry.device_status === 'OFFLINE';
+  const isOffline = telemetry.device_status === 'OFFLINE' || isTelemetryStale;
   const isFault = telemetry.state === 'FAULT' || Boolean(telemetry.fault);
   const isManual = telemetry.mode === 'MANUAL';
   const isAuto = telemetry.mode === 'AUTO';
   const countdown = telemetry.manual_remaining_s || 0;
+  const activeCrop = seasonState?.confirmed_crop_policy ?? null;
+  const activeCropLabel = seasonState?.active_crop_label || 'Petak kosong / belum dicatat';
+  const stopGoConfirmed = seasonState?.stop_go_confirmed || telemetry.stop_go_confirmed || 'GO';
 
-  // Penentuan alasan nonaktif tombol pompa (Interlock, Offline, FAULT)
+  // Penentuan alasan nonaktif tombol pompa (Interlock, Offline, FAULT, Kebijakan Tanaman §9)
   const getDisabledReason = (pumpType) => {
     if (isOffline) return 'Perangkat sedang OFFLINE — perintah tidak dapat dikirim.';
-    if (isFault) return 'Sistem dalam status FAULT — lakukan Reset FAULT terlebih dahulu.';
+    if (isFault) return 'Sistem dalam status FAULT — lakukan Reset fault terlebih dahulu.';
+    if (!activeCrop) return 'Petak kosong atau belum dicatat — kedua pompa dinonaktifkan.';
+    if (pumpType === 'inflow' && activeCrop !== 'padi') {
+      return `Kebijakan ${activeCropLabel}: hanya mengizinkan Buang sekarang untuk genangan.`;
+    }
     if (pumpType === 'inflow' && telemetry.pump_out) {
       return 'Dinonaktifkan oleh interlock: Pompa Buang sedang menyala.';
     }
@@ -119,30 +113,32 @@ export default function PumpControl() {
 
   return (
     <div className="space-y-6">
-      {/* Aturan & Sesi Autentikasi */}
+      {/* Aturan & Kebijakan Tanaman Aktif */}
       <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200/90 text-sky-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
           <div className="text-xs space-y-1">
             <h3 className="font-bold text-sky-950">Aturan Pengoperasian & Keselamatan Pompa</h3>
             <p className="text-sky-800">
-              • <strong>Interlock UI & Firmware:</strong> Pompa Isi dan Pompa Buang tidak dapat menyala bersamaan.
+              • <strong>Kebijakan Tanaman ({activeCropLabel}):</strong>{' '}
+              {!activeCrop
+                ? 'Petak kosong — kedua pompa dinonaktifkan.'
+                : activeCrop === 'padi'
+                ? 'Demetra Padi aktif — Isi sekarang & Buang sekarang diizinkan.'
+                : 'Mode Palawija — hanya Buang sekarang untuk genangan yang diizinkan.'}
               <br />
-              • <strong>Auto-Cutoff {thresholds.manual_timeout_seconds} Detik:</strong> Operasi manual otomatis kembali ke AUTO setelah {thresholds.manual_timeout_seconds} detik.
-              <br />
-              • <strong>Watchdog {thresholds.max_runtime_minutes} Menit:</strong> Pompa otomatis mati jika berjalan melebihi batas aman.
+              • <strong>Interlock &amp; Watchdog {thresholds.max_runtime_minutes} Menit:</strong> Pompa Isi dan Buang tidak dapat menyala bersamaan; STOP selalu diprioritaskan.
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={logoutControl}
-          className="shrink-0 px-3 py-2 rounded-xl bg-white border border-sky-200 hover:bg-sky-100 text-sky-900 text-xs font-semibold inline-flex items-center gap-1.5"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Kunci Sesi</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Badge variant={stopGoConfirmed === 'STOP' ? 'danger' : 'success'} size="md">
+            Jeda: {stopGoConfirmed}
+          </Badge>
+          {seasonState?.pending_confirmation && (
+            <Badge variant="warning" size="sm">STOP belum terkonfirmasi</Badge>
+          )}
+        </div>
       </div>
 
       {/* Respons / Penolakan dari Backend */}
@@ -205,22 +201,33 @@ export default function PumpControl() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => sendPumpCommand('mode_auto', true)}
-              disabled={isOffline || isFault || isAuto || commandPending}
+              onClick={() => sendPumpCommand('go', true)}
+              disabled={isOffline || isFault || commandPending}
               className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Kembali ke AUTO</span>
+              <Play className="w-3.5 h-3.5" />
+              <span>GO</span>
             </button>
 
             <button
               type="button"
-              onClick={() => sendPumpCommand('emergency_stop', true)}
-              disabled={isOffline || isFault || commandPending}
+              onClick={() => sendPumpCommand('stop', true)}
+              disabled={commandPending}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+              title="STOP dapat diminta meskipun koneksi terputus"
             >
               <AlertOctagon className="w-4 h-4" />
-              <span>Stop Darurat</span>
+              <span>STOP</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => sendPumpCommand('reset', true)}
+              disabled={isOffline || commandPending}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset fault</span>
             </button>
           </div>
         </div>
@@ -297,33 +304,41 @@ export default function PumpControl() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-slate-400 uppercase font-bold text-[10px] block">
-              Interlock Pompa
+              1. Permintaan Terkirim
             </span>
-            <span className="font-bold text-emerald-700 text-sm mt-0.5 block">Aktif</span>
+            <span className="font-bold text-slate-700 text-sm mt-0.5 block">
+              {lastCommandRequest
+                ? `${lastCommandRequest.action} (${String(lastCommandRequest.value)})`
+                : 'Belum ada perintah'}
+            </span>
             <p className="text-slate-500 mt-1">
-              Saat salah satu pompa ON, tombol pompa lawan terkunci di UI dan ditolak firmware.
+              {lastCommandRequest
+                ? `ID: ${lastCommandRequest.command_id} · ${formatTimeWIB(lastCommandRequest.timestamp)} WIB`
+                : 'Kirim perintah manual atau STOP/GO untuk melacak status.'}
             </p>
           </div>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-slate-400 uppercase font-bold text-[10px] block">
-              Watchdog Runtime
+              2. ACK Perangkat
             </span>
             <span className="font-bold text-slate-700 text-sm mt-0.5 block">
-              {telemetry.pump_runtime_s || 0} detik (batas {thresholds.max_runtime_minutes} menit)
+              {lastCommandResponse
+                ? `${lastCommandResponse.ack_status || lastCommandResponse.status}`
+                : 'Menunggu ACK'}
             </span>
             <p className="text-slate-500 mt-1">
-              Otomatis memicu auto-cut dan FAULT bila pompa hidup terus melampaui batas.
+              {lastCommandResponse?.message || 'Kontrak ACK penuh memerlukan pembaruan firmware (§8).'}
             </p>
           </div>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-slate-400 uppercase font-bold text-[10px] block">
-              Header Autentikasi
+              3. Telemetri Relay Terakhir
             </span>
             <span className="font-bold text-slate-700 text-sm mt-0.5 block">
-              Authorization: Bearer
+              Isi: {telemetry.pump_in ? 'ON' : 'OFF'} · Buang: {telemetry.pump_out ? 'ON' : 'OFF'}
             </span>
             <p className="text-slate-500 mt-1">
-              Token disimpan hanya di state memori aplikasi selama sesi aktif.
+              {formatTimeWIB(telemetry.timestamp)} WIB (umur {telemetryAgeSeconds}d) · Relay menyatakan keluaran yang diperintahkan; aliran fisik dinilai saat demo.
             </p>
           </div>
         </div>

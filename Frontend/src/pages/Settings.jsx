@@ -198,6 +198,18 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
+      {calibration?.pending_device_sync && (
+        <div
+          role="status"
+          className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-3 text-xs"
+        >
+          <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>
+            <strong>Status Konfigurasi:</strong> Tersimpan di dashboard, belum diterapkan device (menunggu handler <code className="font-mono">set_config</code> pada firmware).
+          </span>
+        </div>
+      )}
+
       {/* Pemilih Skenario Demo (§10) saat Mock Aktif */}
       {isMockMode && (
         <Card highlight>
@@ -244,7 +256,7 @@ export default function Settings() {
           <div>
             <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
               <Sliders className="w-5 h-5 text-emerald-700" />
-              <span>Pengaturan Ambang Kontrol AWD</span>
+              <span>Pengaturan Ambang Kontrol Demetra</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Menggunakan endpoint <code className="font-mono">GET / PUT /api/settings</code>
@@ -412,7 +424,7 @@ export default function Settings() {
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              <span>Simpan Ambang AWD</span>
+              <span>Simpan Ambang Demetra</span>
             </button>
           </div>
         </form>

@@ -8,7 +8,7 @@ import { Menu } from 'lucide-react';
 const PAGE_META = {
   '/': {
     title: 'Overview Dashboard',
-    subtitle: 'Pemantauan status real-time & keputusan otomatisasi AWD'
+    subtitle: 'Pemantauan status real-time & keputusan otomatisasi Demetra'
   },
   '/monitoring': {
     title: 'Monitoring Sensor',
@@ -16,7 +16,11 @@ const PAGE_META = {
   },
   '/pump-control': {
     title: 'Kontrol Pompa',
-    subtitle: 'Pengendalian manual Pompa Inflow & Pompa Outflow dengan batas aman 30s'
+    subtitle: 'Pengendalian STOP/GO dan manual Pompa Inflow & Outflow dengan pelacakan ACK'
+  },
+  '/plots': {
+    title: 'Petak & Tanaman',
+    subtitle: 'Profil petak, perbandingan 4 komoditas, serta manajemen musim tanam'
   },
   '/weather': {
     title: 'Monitoring Cuaca',
@@ -36,7 +40,7 @@ const PAGE_META = {
   },
   '/settings': {
     title: 'Pengaturan Sistem',
-    subtitle: 'Konfigurasi parameter AWD, kalibrasi sensor, MQTT, dan simulasi pengujian'
+    subtitle: 'Konfigurasi parameter Demetra, kalibrasi sensor, MQTT, dan simulasi pengujian'
   }
 };
 

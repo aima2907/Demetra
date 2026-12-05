@@ -5,8 +5,9 @@
  */
 
 export const APP_META = {
-  NAME: 'Demetra',
-  SUBTITLE: 'Smart Irrigation IoT',
+  NAME: 'DEMETRA',
+  SUBTITLE: 'Smart Irrigation Sawah Demetra (Miniatur)',
+  DEVICE_ID: 'sawah01',
   TIMEZONE: 'Asia/Jakarta',
   TIMEZONE_LABEL: 'WIB',
 } as const;
@@ -34,9 +35,13 @@ export const AWD_THRESHOLDS = {
 export const SYSTEM_LIMITS = {
   MIN_ON_SECONDS: 10,             // Minimum waktu pompa ON (§9)
   MIN_OFF_SECONDS: 30,            // Minimum waktu pompa OFF (§9)
+  MIN_ON_MS: 10000,               // min_on_ms (§5)
+  MIN_OFF_MS: 30000,              // min_off_ms (§5)
   MAX_RUNTIME_MINUTES: 15,        // Batas runtime pompa 15 menit (§9)
   MAX_RUNTIME_SECONDS: 15 * 60,   // 900 detik
+  MAX_RUNTIME_MS: 900000,         // max_runtime_ms (§5)
   MANUAL_TIMEOUT_SECONDS: 30,     // Timeout kontrol manual 30 detik (§13)
+  TELEMETRY_STALE_SECONDS: 30,    // Telemetry > 30 detik diberi badge device hilang (§7)
   FORECAST_STALE_MINUTES: 120,    // Kedaluwarsa prakiraan 2 jam / 120 menit (§9 / §13.1)
   ULTRASONIC_VALID_MIN_CM: 2.0,   // Batas pembacaan fisik sensor HC-SR04 (§9)
   ULTRASONIC_VALID_MAX_CM: 200.0, // Batas atas pembacaan fisik sensor HC-SR04 (§9)
@@ -68,6 +73,7 @@ export const DEFAULT_CALIBRATION = {
 
 export const DEFAULT_SETTINGS = {
   thresholds: {
+    target_cm: 5.0,
     fill_on_cm: AWD_THRESHOLDS.FILL_ON_CM,
     fill_off_cm: AWD_THRESHOLDS.FILL_OFF_CM,
     drain_on_cm: AWD_THRESHOLDS.DRAIN_ON_CM,
@@ -75,8 +81,14 @@ export const DEFAULT_SETTINGS = {
     soil_dry_pct: AWD_THRESHOLDS.SOIL_DRY_PCT,
     max_runtime_minutes: SYSTEM_LIMITS.MAX_RUNTIME_MINUTES,
     manual_timeout_seconds: SYSTEM_LIMITS.MANUAL_TIMEOUT_SECONDS,
+    min_on_ms: SYSTEM_LIMITS.MIN_ON_MS,
+    min_off_ms: SYSTEM_LIMITS.MIN_OFF_MS,
+    max_runtime_ms: SYSTEM_LIMITS.MAX_RUNTIME_MS,
   },
-  calibration: { ...DEFAULT_CALIBRATION },
+  calibration: {
+    ...DEFAULT_CALIBRATION,
+    pending_device_sync: false,
+  },
 };
 
 export const HISTORY_RANGES = [

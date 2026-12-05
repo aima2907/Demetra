@@ -8,9 +8,10 @@ import {
   WEATHER_LOCATION,
 } from '../config';
 import type {
-  AuthLoginResponse,
   CommandRequest,
   CommandResponse,
+  CropComparisonItem,
+  CropId,
   EventLogItem,
   EventType,
   ForecastEvaluation,
@@ -20,13 +21,16 @@ import type {
   HistoryResponse,
   MachineState,
   PlantingAdvice,
+  PlotProfile,
+  PlotRecommendationResponse,
   RiceGrowthPhase,
+  SeasonState,
   SystemSettings,
   TelemetryPayload,
   WeatherForecast,
   WeatherSlot,
 } from '../types/awd';
-import type { AwdApiClient } from './types';
+import type { AwdApiClient, SeasonMutationPayload } from './types';
 
 function clone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj)) as T;
@@ -103,13 +107,14 @@ class MockAwdClient implements AwdApiClient {
 
   private settings: SystemSettings = clone(DEFAULT_SETTINGS);
   private currentScenario = 's1_auto_fill';
-  private activeToken: string | null = null;
   private simulateNextRefreshError = false;
   private tickListeners = new Set<(t: TelemetryPayload) => void>();
 
   private telemetry: TelemetryPayload;
   private weather: WeatherForecast;
   private events: EventLogItem[];
+  private plotProfile: PlotProfile;
+  private seasonState: SeasonState;
   private lastTickMs = Date.now();
 
   constructor() {
@@ -132,6 +137,36 @@ class MockAwdClient implements AwdApiClient {
       error_message: null,
     };
 
+    this.plotProfile = {
+      id: 'petak-1',
+      name: 'Petak Demo Miniatur',
+      adm4: WEATHER_LOCATION.adm4,
+      village_name: `${WEATHER_LOCATION.village}, ${WEATHER_LOCATION.district}`,
+      latitude: WEATHER_LOCATION.latitude,
+      longitude: WEATHER_LOCATION.longitude,
+      planned_month: '2026-12',
+      irrigation_availability: 'cukup',
+      drainage_capability: 'baik',
+      deployment_context: 'MINIATUR',
+      device_id: 'sawah01',
+      updated_at: nowIso,
+    };
+
+    this.seasonState = {
+      plot_id: 'petak-1',
+      active_crop: 'padi',
+      active_crop_label: 'Padi',
+      season_version: 1,
+      started_at: nowIso,
+      ended_at: null,
+      stop_go_requested: 'GO',
+      stop_go_confirmed: 'GO',
+      confirmed_crop_policy: 'padi',
+      device_id: 'sawah01',
+      deployment_context: 'MINIATUR',
+      pending_confirmation: false,
+    };
+
     this.telemetry = {
       level_cm: 4.2,
       soil_pct: 39.0,
@@ -144,7 +179,7 @@ class MockAwdClient implements AwdApiClient {
       mode: 'AUTO',
       fault: null,
       state: 'IDLE',
-      reason: 'Kondisi normal AWD — genangan 4.2 cm dalam rentang aman',
+      reason: 'Kondisi normal Demetra — genangan 4.2 cm dalam rentang aman',
       timestamp: nowIso,
       rssi: -63,
       device_status: 'ONLINE',
@@ -407,7 +442,7 @@ class MockAwdClient implements AwdApiClient {
         } else if (effectiveRain && level < thresholds.fill_on_cm) {
           t.reason = t.rain ? 'ditunda: hujan' : `ditunda: prakiraan hujan ${this.weather.prob ?? 78}%`;
         } else {
-          t.reason = `Kondisi normal AWD — level ${level.toFixed(1)} cm, tanah ${soil.toFixed(0)}%`;
+          t.reason = `Kondisi normal Demetra — level ${level.toFixed(1)} cm, tanah ${soil.toFixed(0)}%`;
         }
       }
     }
@@ -659,22 +694,6 @@ class MockAwdClient implements AwdApiClient {
     if (mode === 'normal') this.applyScenario('s1_auto_fill');
   }
 
-  async login(password: string): Promise<AuthLoginResponse> {
-    await new Promise((r) => setTimeout(r, 200));
-    const expected = ENV_CONFIG.CONTROL_PASSWORD;
-    if (!expected) {
-      throw new Error(
-        'Password kontrol belum dikonfigurasi pada environment VITE_CONTROL_PASSWORD.'
-      );
-    }
-    if (password !== expected) {
-      throw new Error('Password tidak valid. Akses kontrol pompa ditolak.');
-    }
-    const token = `mock-session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    this.activeToken = token;
-    return { token, expires_in_seconds: 3600 };
-  }
-
   async getLatest(): Promise<TelemetryPayload> {
     await new Promise((r) => setTimeout(r, 120));
     return clone(this.telemetry);
@@ -774,12 +793,12 @@ class MockAwdClient implements AwdApiClient {
         offline: false,
         state,
         reason: pumpIn
-          ? 'Pengisian otomatis AWD'
+          ? 'Pengisian otomatis Demetra'
           : pumpOut
           ? 'Pembuangan luapan air'
           : level < 0
           ? 'Di bawah permukaan tanah'
-          : 'Fase aerasi AWD',
+          : 'Fase aerasi Demetra',
       });
     }
 
@@ -791,17 +810,52 @@ class MockAwdClient implements AwdApiClient {
     };
   }
 
-  async sendCommand(request: CommandRequest, token: string): Promise<CommandResponse> {
+  async sendCommand(request: CommandRequest): Promise<CommandResponse> {
     await new Promise((r) => setTimeout(r, 150));
 
-    if (!token || token !== this.activeToken) {
+    const { action, value } = request;
+    const t = this.telemetry;
+    const commandId = request.command_id || `cmd-${Date.now()}`;
+
+    // STOP dapat diminta walaupun perangkat offline (§9 & §10)
+    if (action === 'stop' || action === 'emergency_stop') {
+      this.seasonState.stop_go_requested = 'STOP';
+      if (t.device_status === 'OFFLINE') {
+        this.seasonState.pending_confirmation = true;
+        this.pushEvent('MANUAL_CMD', `STOP diminta saat offline (${commandId}) — belum terkonfirmasi perangkat`, 'USER_INTERFACE');
+        return {
+          accepted: true,
+          status: 'acknowledged',
+          ack_status: 'unconfirmed_offline',
+          command_id: commandId,
+          message: 'STOP belum terkonfirmasi — akan diulang saat perangkat tersambung.',
+          action,
+          value: true,
+          state: t.state,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      t.pump_in = false;
+      t.pump_out = false;
+      t.mode = 'AUTO';
+      t.state = t.fault ? 'FAULT' : 'IDLE';
+      t.manual_remaining_s = 0;
+      t.stop_go_confirmed = 'STOP';
+      this.seasonState.stop_go_confirmed = 'STOP';
+      this.seasonState.pending_confirmation = false;
+      t.reason = 'Jeda STOP aktif — kedua pompa dimatikan segera';
+      this.pushEvent('pump_off', `STOP diterima (${commandId}): kedua keluaran OFF`, 'USER_INTERFACE');
+      this.notifyTick();
       return {
-        accepted: false,
-        status: 'rejected',
-        message: 'ditolak: token autentikasi tidak valid atau belum login (401)',
-        action: request.action,
-        value: request.value,
-        state: this.telemetry.state,
+        accepted: true,
+        status: 'acknowledged',
+        ack_status: 'applied',
+        command_id: commandId,
+        message: 'STOP diterapkan: kedua pompa dimatikan dan jeda aktif.',
+        action,
+        value: true,
+        state: t.state,
+        timestamp: new Date().toISOString(),
       };
     }
 
@@ -809,17 +863,17 @@ class MockAwdClient implements AwdApiClient {
       return {
         accepted: false,
         status: 'rejected',
+        ack_status: 'rejected',
+        command_id: commandId,
         message: 'ditolak: perangkat ESP8266 sedang OFFLINE',
         action: request.action,
         value: request.value,
         state: this.telemetry.state,
+        timestamp: new Date().toISOString(),
       };
     }
 
-    const { action, value } = request;
-    const t = this.telemetry;
-
-    if (action === 'reset_fault') {
+    if (action === 'reset' || action === 'reset_fault') {
       t.fault = null;
       t.mode = 'AUTO';
       t.state = 'IDLE';
@@ -830,35 +884,64 @@ class MockAwdClient implements AwdApiClient {
       if (t.level_cm === null || t.level_cm < SYSTEM_LIMITS.MIN_SAFE_LEVEL_CM) {
         t.level_cm = 4.0;
       }
-      t.reason = 'Fault direset — sistem kembali ke mode AUTO';
-      this.pushEvent('MANUAL_CMD', 'Reset FAULT dijalankan — sistem kembali ke mode AUTO', 'USER_INTERFACE');
+      t.reason =
+        this.seasonState.stop_go_confirmed === 'STOP'
+          ? 'Fault direset — jeda STOP tetap aktif'
+          : 'Fault direset — sistem kembali ke mode Siaga';
+      this.pushEvent('fault', `Reset fault dijalankan (${commandId})`, 'USER_INTERFACE');
       this.notifyTick();
       return {
         accepted: true,
         status: 'acknowledged',
-        message: 'diterima: status FAULT berhasil direset ke AUTO',
+        ack_status: 'applied',
+        command_id: commandId,
+        message: 'diterima: status FAULT berhasil direset (jeda STOP tidak dihapus)',
         action,
         value,
         state: t.state,
+        timestamp: new Date().toISOString(),
       };
     }
 
-    if (action === 'emergency_stop') {
-      t.pump_in = false;
-      t.pump_out = false;
-      t.mode = 'MANUAL';
-      t.state = 'MANUAL';
-      t.manual_remaining_s = this.settings.thresholds.manual_timeout_seconds;
-      t.reason = 'Stop darurat diaktifkan — semua pompa dimatikan';
-      this.pushEvent('MANUAL_CMD', 'STOP DARURAT: semua pompa dimatikan paksa', 'SAFETY_INTERLOCK');
+    if (action === 'go') {
+      if (t.state === 'FAULT') {
+        return {
+          accepted: false,
+          status: 'rejected',
+          ack_status: 'rejected',
+          command_id: commandId,
+          message: 'ditolak: sistem dalam status FAULT — lakukan Reset fault terlebih dahulu',
+          action,
+          value,
+          state: t.state,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      this.seasonState.stop_go_requested = 'GO';
+      this.seasonState.stop_go_confirmed = 'GO';
+      this.seasonState.pending_confirmation = false;
+      t.stop_go_confirmed = 'GO';
+      t.manual_remaining_s = 0;
+      t.mode = 'AUTO';
+      t.state = 'IDLE';
+      const crop = this.seasonState.confirmed_crop_policy;
+      t.reason = !crop
+        ? 'GO aktif, tetapi petak kosong — kedua pompa tetap OFF'
+        : crop === 'padi'
+        ? 'GO aktif — evaluasi Demetra Padi dijalankan ulang'
+        : `GO aktif (${crop}) — pompa diam, menunggu buang manual jika genangan`;
+      this.pushEvent('MANUAL_CMD', `GO diterapkan (${commandId})`, 'USER_INTERFACE');
       this.notifyTick();
       return {
         accepted: true,
         status: 'acknowledged',
-        message: 'diterima: semua pompa dimatikan segera',
+        ack_status: 'applied',
+        command_id: commandId,
+        message: 'GO diterapkan: jeda dilepas sesuai kebijakan tanaman aktif.',
         action,
-        value,
+        value: true,
         state: t.state,
+        timestamp: new Date().toISOString(),
       };
     }
 
@@ -893,11 +976,38 @@ class MockAwdClient implements AwdApiClient {
     }
 
     if (action === 'pump_in') {
+      const crop = this.seasonState.confirmed_crop_policy;
+      if (value && !crop) {
+        return {
+          accepted: false,
+          status: 'rejected',
+          ack_status: 'rejected',
+          command_id: commandId,
+          message: 'ditolak: petak kosong atau belum dicatat — kedua pompa dinonaktifkan',
+          action,
+          value,
+          state: t.state,
+        };
+      }
+      if (value && crop !== 'padi') {
+        return {
+          accepted: false,
+          status: 'rejected',
+          ack_status: 'rejected',
+          command_id: commandId,
+          message: `ditolak: kebijakan tanaman ${crop} hanya mengizinkan Buang sekarang untuk genangan`,
+          action,
+          value,
+          state: t.state,
+        };
+      }
       if (value && t.pump_out) {
         return {
           accepted: false,
           status: 'rejected',
-          message: 'ditolak: interlock aktif, pompa buang sedang menyala',
+          ack_status: 'rejected',
+          command_id: commandId,
+          message: 'ditolak (409): interlock aktif, pompa buang sedang menyala',
           action,
           value,
           state: t.state,
@@ -934,11 +1044,26 @@ class MockAwdClient implements AwdApiClient {
     }
 
     if (action === 'pump_out') {
+      const crop = this.seasonState.confirmed_crop_policy;
+      if (value && !crop) {
+        return {
+          accepted: false,
+          status: 'rejected',
+          ack_status: 'rejected',
+          command_id: commandId,
+          message: 'ditolak: petak kosong atau belum dicatat — kedua pompa dinonaktifkan',
+          action,
+          value,
+          state: t.state,
+        };
+      }
       if (value && t.pump_in) {
         return {
           accepted: false,
           status: 'rejected',
-          message: 'ditolak: interlock aktif, pompa isi sedang menyala',
+          ack_status: 'rejected',
+          command_id: commandId,
+          message: 'ditolak (409): interlock aktif, pompa isi sedang menyala',
           action,
           value,
           state: t.state,
@@ -1033,9 +1158,16 @@ class MockAwdClient implements AwdApiClient {
 
   async updateSettings(settings: SystemSettings): Promise<SystemSettings> {
     await new Promise((r) => setTimeout(r, 180));
-    this.settings = clone(settings);
+    this.settings = {
+      ...clone(settings),
+      calibration: {
+        ...clone(settings.calibration),
+        pending_device_sync: true,
+        updated_at: new Date().toISOString(),
+      },
+    };
     this.computeRawFromTelemetry();
-    this.pushEvent('MANUAL_CMD', 'Pengaturan ambang AWD dan kalibrasi diperbarui', 'USER_INTERFACE');
+    this.pushEvent('config', 'Konfigurasi disimpan di dashboard (belum diterapkan ke device)', 'USER_INTERFACE');
     this.notifyTick();
     return clone(this.settings);
   }
@@ -1156,6 +1288,214 @@ class MockAwdClient implements AwdApiClient {
       rain_days: 4,
       disclaimer: 'Saran umum, bukan pengganti penyuluh pertanian.',
     };
+  }
+
+  async getPlotProfile(_plotId: string): Promise<PlotProfile> {
+    await new Promise((r) => setTimeout(r, 120));
+    return clone(this.plotProfile);
+  }
+
+  async updatePlotProfile(_plotId: string, profile: PlotProfile): Promise<PlotProfile> {
+    await new Promise((r) => setTimeout(r, 150));
+    this.plotProfile = {
+      ...clone(profile),
+      updated_at: new Date().toISOString(),
+    };
+    this.seasonState.deployment_context = this.plotProfile.deployment_context;
+    this.pushEvent('config', `Profil petak ${this.plotProfile.name} diperbarui`, 'USER_INTERFACE');
+    return clone(this.plotProfile);
+  }
+
+  async getPlotRecommendations(
+    plotId: string,
+    overrideProfile?: PlotProfile
+  ): Promise<PlotRecommendationResponse> {
+    await new Promise((r) => setTimeout(r, 160));
+    const p = overrideProfile || this.plotProfile;
+    const irr = p.irrigation_availability;
+    const drn = p.drainage_capability;
+    const monthLabel = p.planned_month || 'Belum dipilih';
+
+    const plotDataUsed = [
+      `Desa: ${p.village_name} (ADM4 ${p.adm4})`,
+      `Bulan rencana tanam: ${monthLabel}`,
+      `Ketersediaan irigasi: ${irr.replace('_', ' ')}`,
+      `Drainase pascahujan: ${drn.replace('_', ' ')}`,
+    ];
+
+    const unknownIrrigation = irr === 'belum_tahu';
+    const unknownDrainage = drn === 'belum_tahu';
+
+    const items: CropComparisonItem[] = [
+      {
+        crop_id: 'padi',
+        crop_name: 'Padi',
+        verdict: unknownIrrigation
+          ? 'data belum cukup'
+          : irr === 'tidak_ada'
+          ? 'ada syarat'
+          : 'layak dipertimbangkan',
+        plot_data_used: plotDataUsed,
+        reason: unknownIrrigation
+          ? 'Ketersediaan air irigasi sepanjang musim belum diketahui sehingga kecukupan pengairan AWD belum dapat dipastikan.'
+          : irr === 'tidak_ada'
+          ? 'Tanpa dukungan irigasi, budidaya padi hanya bergantung pada curah hujan dan berisiko kekurangan air pada fase kritis.'
+          : `Irigasi ${irr} mendukung sistem pengairan berselang (AWD) target 3–5 cm pada bulan ${monthLabel}.`,
+        conditions_or_questions: unknownIrrigation
+          ? ['Apakah sumber air irigasi/sumur pompa tersedia sepanjang 3–4 bulan musim tanam?']
+          : irr === 'terbatas'
+          ? ['Gunakan sistem AWD ketat (isi hanya saat muka air < 3 cm dan tanah < 35%).']
+          : irr === 'tidak_ada'
+          ? ['Pertimbangkan varietas padi gogo atau tunggu awal musim hujan konsisten.']
+          : [],
+        reference_title: 'Balitbangtan — Panduan Pengairan Berselang (AWD) Padi Sawah',
+        reference_detail:
+          'Penerapan AWD menjaga tinggi air 3–5 cm saat pengisian dan membiarkan surut untuk aerasi akar guna menghemat air irigasi hingga 15–30%.',
+      },
+      {
+        crop_id: 'jagung',
+        crop_name: 'Jagung',
+        verdict: unknownDrainage
+          ? 'data belum cukup'
+          : drn === 'buruk'
+          ? 'ada syarat'
+          : 'layak dipertimbangkan',
+        plot_data_used: plotDataUsed,
+        reason: unknownDrainage
+          ? 'Kemampuan petak mengalirkan genangan setelah hujan belum diketahui. Jagung sensitif terhadap genangan air.'
+          : drn === 'buruk'
+          ? 'Drainase petak buruk berisiko menyebabkan akar tergenang saat hujan lebat.'
+          : `Drainase ${drn} memungkinkan pembuangan genangan cepat sehingga sesuai untuk tanaman palawija jagung.`,
+        conditions_or_questions: unknownDrainage
+          ? ['Seberapa cepat air hujan surut dari petak setelah hujan deras (jam/hari)?']
+          : drn === 'buruk'
+          ? ['Wajib buat guludan tinggi dan siapkan pompa buang aktif untuk membuang genangan.']
+          : ['Pompa isi tidak diaktifkan otomatis; gunakan pompa buang hanya bila terjadi genangan.'],
+        reference_title: 'Kementan — Budidaya Jagung pada Lahan Sawah Tadah Hujan/Pasca Padi',
+        reference_detail:
+          'Jagung membutuhkan tanah lembap namun tidak tergenang; saluran drainase harus mampu membuang kelebihan air dalam < 24 jam.',
+      },
+      {
+        crop_id: 'kacang_hijau',
+        crop_name: 'Kacang Hijau',
+        verdict: unknownDrainage
+          ? 'data belum cukup'
+          : drn === 'buruk'
+          ? 'ada syarat'
+          : 'layak dipertimbangkan',
+        plot_data_used: plotDataUsed,
+        reason: unknownDrainage
+          ? 'Informasi drainase petak diperlukan karena kacang hijau sangat rentan busuk akar bila tergenang.'
+          : drn === 'buruk'
+          ? 'Petak dengan drainase buruk berisiko merusak perakaran kacang hijau saat hujan.'
+          : 'Kacang hijau berumur pendek (±60 hari), hemat air, dan cocok untuk rotasi setelah panen padi.',
+        conditions_or_questions: unknownDrainage
+          ? ['Apakah petak memiliki saluran pembuangan terbuka ke parit/saluran tersier?']
+          : drn === 'buruk'
+          ? ['Buat bedengan dan saluran keliling sebelum tanam.']
+          : ['Manfaatkan kelembapan tanah tersisa tanpa penggenangan.'],
+        reference_title: 'Balitkabi — Teknologi Budidaya Kacang Hijau Lahan Sawah',
+        reference_detail:
+          'Kacang hijau cocok ditanam setelah padi dengan memanfaatkan lengas tanah tersisa dan kebutuhan drainase yang baik.',
+      },
+      {
+        crop_id: 'krai_timun',
+        crop_name: 'Krai / Timun',
+        is_local_option: true,
+        verdict:
+          unknownDrainage || unknownIrrigation
+            ? 'data belum cukup'
+            : drn === 'buruk'
+            ? 'ada syarat'
+            : 'layak dipertimbangkan',
+        plot_data_used: plotDataUsed,
+        reason:
+          unknownDrainage || unknownIrrigation
+            ? 'Data irigasi dan drainase petak belum lengkap untuk menilai risiko kekeringan atau genangan pada krai/timun.'
+            : drn === 'buruk'
+            ? 'Drainase buruk dapat memicu layu dan busuk buah jika terjadi genangan hujan.'
+            : 'Krai/timun merupakan komoditas lokal bernilai ekonomi cepat (±45–55 hari) dengan kebutuhan drainase lancar.',
+        conditions_or_questions:
+          unknownDrainage || unknownIrrigation
+            ? ['Lengkapi data ketersediaan air penyiraman lokal dan kecepatan surut genangan petak.']
+            : drn === 'buruk'
+            ? ['Gunakan bedengan tinggi/mulsa dan aktifkan pembuangan genangan bila hujan deras.']
+            : ['Cocok sebagai pilihan lokal musim sela; pengairan hanya saat tanah kering tanpa menggenangi petak.'],
+        reference_title: 'Balitsa / Penyuluhan Lokal — Budidaya Timun & Krai Lahan Sawah',
+        reference_detail:
+          'Krai/timun membutuhkan kelembapan tanah terjaga dengan drainase baik dan tidak boleh tergenang dalam waktu lama.',
+      },
+    ];
+
+    return {
+      plot_id: plotId,
+      rule_version: 'awd-crop-rules-v1.1',
+      assessed_month: monthLabel,
+      assessed_at: new Date().toISOString(),
+      data_source_note:
+        'Penilaian bersumber dari profil petak & informasi musim (bukan dari telemetri bak demo miniatur).',
+      items,
+    };
+  }
+
+  async getSeasonState(_plotId: string): Promise<SeasonState> {
+    await new Promise((r) => setTimeout(r, 100));
+    return clone(this.seasonState);
+  }
+
+  async updateSeasonState(
+    _plotId: string,
+    payload: SeasonMutationPayload
+  ): Promise<SeasonState> {
+    await new Promise((r) => setTimeout(r, 150));
+    const nowIso = new Date().toISOString();
+    const labelMap: Record<CropId, string> = {
+      padi: 'Padi',
+      jagung: 'Jagung',
+      kacang_hijau: 'Kacang Hijau',
+      krai_timun: 'Krai / Timun',
+    };
+
+    if (payload.action === 'end_season') {
+      this.telemetry.pump_in = false;
+      this.telemetry.pump_out = false;
+      this.telemetry.mode = 'AUTO';
+      this.telemetry.state = this.telemetry.fault ? 'FAULT' : 'IDLE';
+      this.seasonState = {
+        ...this.seasonState,
+        active_crop: null,
+        active_crop_label: null,
+        confirmed_crop_policy: null,
+        season_version: payload.previous_version + 1,
+        ended_at: nowIso,
+      };
+      this.telemetry.season_version = this.seasonState.season_version;
+      this.telemetry.reason = 'Musim diakhiri — kedua pompa dimatikan (petak kosong)';
+      this.pushEvent('pump_off', 'Musim diakhiri: kedua pompa OFF & kebijakan petak dikosongkan', 'USER_INTERFACE');
+      this.notifyTick();
+      return clone(this.seasonState);
+    }
+
+    if (payload.action === 'start_season' && payload.crop_id) {
+      this.telemetry.pump_in = false;
+      this.telemetry.pump_out = false;
+      this.seasonState = {
+        ...this.seasonState,
+        active_crop: payload.crop_id,
+        active_crop_label: labelMap[payload.crop_id],
+        confirmed_crop_policy: payload.crop_id,
+        season_version: payload.previous_version + 1,
+        started_at: nowIso,
+        ended_at: null,
+      };
+      this.telemetry.season_version = this.seasonState.season_version;
+      this.telemetry.reason = `Musim baru dimulai: ${labelMap[payload.crop_id]} (v${this.seasonState.season_version})`;
+      this.pushEvent('config', `Mulai tanam ${labelMap[payload.crop_id]} (versi musim ${this.seasonState.season_version})`, 'USER_INTERFACE');
+      this.notifyTick();
+      return clone(this.seasonState);
+    }
+
+    return clone(this.seasonState);
   }
 }
 

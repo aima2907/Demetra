@@ -109,7 +109,7 @@ export default function PlantingAdviceCard({ isMockMode = false }) {
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
                 <span className="font-bold text-slate-700 block mb-1">
-                  Strategi Air AWD:
+                  Strategi Air Demetra:
                 </span>
                 <p className="text-slate-600 leading-relaxed">
                   {advice.water_strategy}

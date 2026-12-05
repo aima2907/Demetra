@@ -23,16 +23,11 @@ export default function Overview() {
     weather,
     settings,
     isMockMode,
-    isAuthenticated,
-    authLoading,
-    authError,
-    loginControl,
+    seasonState,
     sendPumpCommand,
     commandPending,
     reloadAll,
   } = useSystem();
-
-  const [showAuthModal, setShowAuthModal] = useState(false);
 
   if (telemetryLoading && !telemetry) {
     return <LoadingState message="Memuat ringkasan telemetri sawah..." />;
@@ -74,7 +69,7 @@ export default function Overview() {
       ? { text: 'Di Bawah Tanah', variant: 'danger' }
       : waterLevel < thresholds.fill_on_cm
       ? { text: 'Rendah (< 3 cm)', variant: 'warning' }
-      : { text: 'Normal AWD', variant: 'success' };
+      : { text: 'Normal Demetra', variant: 'success' };
 
   const soilStatus =
     soilMoisture === null
@@ -109,11 +104,10 @@ export default function Overview() {
       {isFault && (
         <FaultBanner
           faultReason={telemetry.fault || telemetry.reason}
-          onResetFault={() => sendPumpCommand('reset_fault', true)}
+          onResetFault={() => sendPumpCommand('reset', true)}
           isOffline={isOffline}
-          isAuthenticated={isAuthenticated}
+          isAuthenticated={true}
           pending={commandPending}
-          onRequireLogin={() => setShowAuthModal(true)}
         />
       )}
 
@@ -151,7 +145,7 @@ export default function Overview() {
           </div>
           <div>
             <span className="text-xs font-bold text-slate-700 block">
-              Evaluasi Hujan Efektif (AWD §9)
+              Evaluasi Hujan Efektif (Demetra §9)
             </span>
             <span className="text-[11px] text-slate-500">
               Sensor hujan lokal LM393 (AO &gt; {AWD_THRESHOLDS.RAIN_AO_THRESHOLD_PCT}%) OR prakiraan hujan {AWD_THRESHOLDS.FORECAST_WINDOW_HOURS} jam ke depan
@@ -180,7 +174,7 @@ export default function Overview() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <SensorCard
             icon={Droplet}
-            title="Level Air (Tabung AWD)"
+            title="Level Air (Tabung Demetra)"
             value={formatSignedLevelCm(waterLevel, 1)}
             unit="cm"
             statusText={waterStatus.text}
@@ -250,11 +244,7 @@ export default function Overview() {
               sendPumpCommand(nextMode === 'AUTO' ? 'mode_auto' : 'mode_manual', true)
             }
             onResetFault={() => {
-              if (!isAuthenticated) {
-                setShowAuthModal(true);
-                return;
-              }
-              void sendPumpCommand('reset_fault', true);
+              void sendPumpCommand('reset', true);
             }}
             faultReason={telemetry.fault}
             manualCountdown={telemetry.manual_remaining_s}
@@ -291,35 +281,6 @@ export default function Overview() {
 
       {/* Kartu Saran Tanam (Bagian H) */}
       <PlantingAdviceCard isMockMode={isMockMode} />
-
-      {/* Modal Login cepat saat Reset FAULT dari Overview */}
-      {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
-          <div className="relative w-full max-w-md">
-            <button
-              type="button"
-              onClick={() => setShowAuthModal(false)}
-              aria-label="Tutup modal login"
-              className="absolute right-4 top-4 z-10 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <AuthLoginCard
-              title="Autentikasi Diperlukan"
-              subtitle="Masukkan password kontrol untuk mereset status FAULT."
-              loading={authLoading}
-              error={authError}
-              onLogin={async (pwd) => {
-                const ok = await loginControl(pwd);
-                if (ok) {
-                  setShowAuthModal(false);
-                }
-                return ok;
-              }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ const MENU_ITEMS = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
   { path: '/monitoring', label: 'Monitoring Sensor', icon: Activity },
   { path: '/pump-control', label: 'Kontrol Pompa', icon: Sliders },
+  { path: '/plots', label: 'Petak & Tanaman', icon: Sprout },
   { path: '/weather', label: 'Monitoring Cuaca', icon: CloudSun },
   { path: '/evaluation', label: 'Evaluasi Prakiraan', icon: Target },
   { path: '/history', label: 'History', icon: History },
@@ -92,15 +93,15 @@ export default function Sidebar({ isOpen, onClose }) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-64 bg-emerald-800 text-white flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-40 w-64 bg-emerald-800 text-white flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:translate-x-0 motion-reduce:transition-none ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
         <div className="p-5 border-b border-emerald-700/60 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/20 text-white flex items-center justify-center shadow-xs">
-              <Sprout className="w-5 h-5 text-emerald-300" />
+          <div className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/20 text-white flex items-center justify-center shadow-xs transition-transform duration-300 ease-out group-hover:scale-105">
+              <Sprout className="w-5 h-5 text-emerald-300 transition-transform duration-300 group-hover:rotate-6" />
             </div>
             <div>
               <div className="font-bold text-white leading-tight text-base tracking-tight">
@@ -135,12 +136,15 @@ export default function Sidebar({ isOpen, onClose }) {
                   transform: `translate3d(0, ${indicator.top}px, 0)`,
                   height: `${indicator.height}px`,
                 }}
-                className={`pointer-events-none absolute top-0 left-0 right-0 bg-slate-50 rounded-l-2xl shadow-xs z-0 ${
+                className={`pointer-events-none absolute top-0 left-0 right-0 bg-slate-50 rounded-l-2xl shadow-sm z-0 ${
                   enableTransition
-                    ? 'transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none'
-                    : ''
+                    ? 'transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none'
+                    : 'opacity-100'
                 }`}
               >
+                {/* Left Accent Bar */}
+                <span className="absolute left-1.5 top-2.5 bottom-2.5 w-1 rounded-full bg-emerald-600/90" />
+
                 {/* Top Concave Notch */}
                 <div className="hidden lg:block absolute -top-[19px] right-0 w-5 h-5 pointer-events-none">
                   <svg className="w-5 h-5 text-slate-50 fill-current" viewBox="0 0 20 20">
@@ -170,26 +174,36 @@ export default function Sidebar({ isOpen, onClose }) {
                   to={item.path}
                   onClick={onClose}
                   end={item.path === '/'}
-                  className={`relative z-10 flex items-center gap-3.5 px-4 py-3 text-sm transition-all duration-200 ease-out active:scale-[0.98] ${
+                  className={`relative z-10 flex items-center justify-between gap-3 px-4 py-3 text-sm transition-all duration-200 ease-out active:scale-[0.98] motion-reduce:transition-none ${
                     isActive
-                      ? 'text-slate-900 font-bold rounded-l-2xl mr-0'
+                      ? 'text-slate-900 font-bold rounded-l-2xl mr-0 pl-5'
                       : 'text-emerald-100 hover:text-white hover:bg-white/10 font-medium rounded-xl mr-3 group'
                   }`}
                 >
-                  <Icon
-                    className={`w-5 h-5 shrink-0 transition-all duration-200 ${
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Icon
+                      className={`w-5 h-5 shrink-0 transition-transform duration-200 ease-out ${
+                        isActive
+                          ? 'text-emerald-700 scale-110'
+                          : 'text-emerald-200/80 group-hover:text-white group-hover:scale-110 group-hover:-rotate-3'
+                      }`}
+                    />
+                    <span
+                      className={`truncate transition-transform duration-200 ease-out ${
+                        isActive ? 'translate-x-0.5' : 'group-hover:translate-x-1'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all duration-200 ${
                       isActive
-                        ? 'text-emerald-700 scale-105'
-                        : 'text-emerald-200/80 group-hover:text-white group-hover:scale-105'
+                        ? 'bg-emerald-600 opacity-100 scale-100 mr-1'
+                        : 'bg-emerald-300/70 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0'
                     }`}
                   />
-                  <span
-                    className={`truncate transition-transform duration-200 ${
-                      isActive ? 'translate-x-0.5' : 'group-hover:translate-x-0.5'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
                 </NavLink>
               );
             })}
@@ -197,18 +211,18 @@ export default function Sidebar({ isOpen, onClose }) {
         </nav>
 
         {/* Hardware Spec Card in Sidebar Footer */}
-        <div className="p-4 mx-3 mb-4 rounded-2xl bg-emerald-900/50 border border-emerald-600/30 text-white backdrop-blur-xs shadow-inner">
+        <div className="p-4 mx-3 mb-4 rounded-2xl bg-emerald-900/50 hover:bg-emerald-900/70 transition-colors duration-200 border border-emerald-600/30 text-white backdrop-blur-xs shadow-inner">
           <div className="flex items-center gap-2 mb-1.5">
             <div className="w-7 h-7 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
               <Droplet className="w-4 h-4 text-emerald-300" />
             </div>
-            <span className="text-xs font-bold text-white tracking-tight">Miniatur Sawah AWD</span>
+            <span className="text-xs font-bold text-white tracking-tight">Miniatur Sawah Demetra</span>
           </div>
           <p className="text-[11px] text-emerald-100/75 leading-relaxed">
             Bak 60 × 40 cm · ESP8266 · HC-SR04 · ADS1115 · 2 Pompa DC 12V
           </p>
           <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-emerald-200/70">
-            <span>Metode AWD Irigasi</span>
+            <span>Sistem Irigasi Demetra</span>
             <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
               Aktif

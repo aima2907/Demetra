@@ -8,13 +8,14 @@ export default function Header({ title, subtitle }) {
   const {
     telemetry,
     isMockMode,
+    isTelemetryStale,
+    telemetryAgeSeconds,
     wsStatus,
     isWsConnected,
-    isAuthenticated,
     sendPumpCommand,
   } = useSystem();
 
-  const isOffline = telemetry?.device_status === 'OFFLINE';
+  const isOffline = telemetry?.device_status === 'OFFLINE' || isTelemetryStale;
   const currentState = telemetry?.state || 'IDLE';
   const isFault = currentState === 'FAULT';
 
@@ -56,7 +57,11 @@ export default function Header({ title, subtitle }) {
                   isOffline ? 'bg-rose-500' : 'bg-emerald-500 animate-pulse'
                 }`}
               />
-              {isOffline ? 'OFFLINE' : 'ONLINE'}
+              {telemetry?.device_status === 'OFFLINE'
+                ? 'OFFLINE'
+                : isTelemetryStale
+                ? `HILANG (${telemetryAgeSeconds}s)`
+                : 'ONLINE'}
             </span>
           </div>
 
@@ -103,21 +108,14 @@ export default function Header({ title, subtitle }) {
             </span>
           </div>
 
-          {/* Emergency Stop Button */}
+          {/* Emergency Stop Button (STOP selalu aktif walau offline sesuai PRD §10) */}
           <button
-            onClick={() => sendPumpCommand('emergency_stop', true)}
-            disabled={isOffline || isFault || !isAuthenticated}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors shadow-xs active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
-            title={
-              !isAuthenticated
-                ? 'Login di halaman Kontrol Pompa untuk mengirim perintah darurat'
-                : isOffline
-                ? 'Perangkat offline'
-                : 'Matikan paksa kedua pompa segera'
-            }
+            onClick={() => sendPumpCommand('stop', true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors shadow-xs active:scale-95"
+            title="Hentikan paksa kedua pompa segera (STOP)"
           >
             <AlertOctagon className="w-3.5 h-3.5" />
-            <span>Darurat</span>
+            <span>STOP</span>
           </button>
         </div>
       </div>

@@ -1,6 +1,5 @@
 import { ENV_CONFIG, TIMING_CONFIG } from '../config';
 import type {
-  AuthLoginResponse,
   CommandRequest,
   CommandResponse,
   EventLogItem,
@@ -8,18 +7,21 @@ import type {
   HistoryRangeId,
   HistoryResponse,
   PlantingAdvice,
+  PlotProfile,
+  PlotRecommendationResponse,
   RiceGrowthPhase,
+  SeasonState,
   SystemSettings,
   TelemetryPayload,
   WeatherForecast,
 } from '../types/awd';
-import type { AwdApiClient } from './types';
+import type { AwdApiClient, SeasonMutationPayload } from './types';
 
 async function requestJson<T>(
   path: string,
-  options: RequestInit & { token?: string; timeoutMs?: number } = {}
+  options: RequestInit & { timeoutMs?: number } = {}
 ): Promise<T> {
-  const { token, timeoutMs = TIMING_CONFIG.API_TIMEOUT_MS, headers, ...rest } = options;
+  const { timeoutMs = TIMING_CONFIG.API_TIMEOUT_MS, headers, ...rest } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -27,10 +29,6 @@ async function requestJson<T>(
     'Content-Type': 'application/json',
     ...(headers as Record<string, string> | undefined),
   };
-
-  if (token) {
-    mergedHeaders.Authorization = `Bearer ${token}`;
-  }
 
   try {
     const res = await fetch(`${ENV_CONFIG.API_BASE_URL}${path}`, {
@@ -61,13 +59,6 @@ async function requestJson<T>(
 class RealAwdClient implements AwdApiClient {
   public readonly isMock = false;
 
-  async login(password: string): Promise<AuthLoginResponse> {
-    return requestJson<AuthLoginResponse>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    });
-  }
-
   async getLatest(): Promise<TelemetryPayload> {
     return requestJson<TelemetryPayload>('/api/latest');
   }
@@ -76,17 +67,16 @@ class RealAwdClient implements AwdApiClient {
     return requestJson<HistoryResponse>(`/api/history?range=${encodeURIComponent(range)}`);
   }
 
-  async sendCommand(request: CommandRequest, token: string): Promise<CommandResponse> {
+  async sendCommand(request: CommandRequest): Promise<CommandResponse> {
     return requestJson<CommandResponse>('/api/command', {
       method: 'POST',
-      token,
       body: JSON.stringify(request),
     });
   }
 
   async getEvents(params?: { type?: string; limit?: number }): Promise<EventLogItem[]> {
     const qs = new URLSearchParams();
-    if (params?.type && params.type !== 'ALL') qs.set('type', params.type);
+    if (params?.type && params.type !== 'ALL') qs.set('kind', params.type);
     if (params?.limit) qs.set('limit', String(params.limit));
     const query = qs.toString();
     return requestJson<EventLogItem[]>(`/api/events${query ? `?${query}` : ''}`);
@@ -104,13 +94,12 @@ class RealAwdClient implements AwdApiClient {
   }
 
   async getSettings(): Promise<SystemSettings> {
-    return requestJson<SystemSettings>('/api/settings');
+    return requestJson<SystemSettings>('/api/config');
   }
 
-  async updateSettings(settings: SystemSettings, token?: string): Promise<SystemSettings> {
-    return requestJson<SystemSettings>('/api/settings', {
+  async updateSettings(settings: SystemSettings): Promise<SystemSettings> {
+    return requestJson<SystemSettings>('/api/config', {
       method: 'PUT',
-      token,
       body: JSON.stringify(settings),
     });
   }
@@ -124,6 +113,44 @@ class RealAwdClient implements AwdApiClient {
   async getPlantingAdvice(phaseOverride?: RiceGrowthPhase): Promise<PlantingAdvice> {
     const qs = phaseOverride ? `?phase=${encodeURIComponent(phaseOverride)}` : '';
     return requestJson<PlantingAdvice>(`/api/advice${qs}`);
+  }
+
+  async getPlotProfile(plotId: string): Promise<PlotProfile> {
+    return requestJson<PlotProfile>(`/api/plots/${encodeURIComponent(plotId)}`);
+  }
+
+  async updatePlotProfile(plotId: string, profile: PlotProfile): Promise<PlotProfile> {
+    return requestJson<PlotProfile>(`/api/plots/${encodeURIComponent(plotId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(profile),
+    });
+  }
+
+  async getPlotRecommendations(
+    plotId: string,
+    profile?: PlotProfile
+  ): Promise<PlotRecommendationResponse> {
+    return requestJson<PlotRecommendationResponse>(
+      `/api/plots/${encodeURIComponent(plotId)}/recommendations`,
+      {
+        method: 'POST',
+        body: JSON.stringify(profile || {}),
+      }
+    );
+  }
+
+  async getSeasonState(plotId: string): Promise<SeasonState> {
+    return requestJson<SeasonState>(`/api/plots/${encodeURIComponent(plotId)}/season`);
+  }
+
+  async updateSeasonState(
+    plotId: string,
+    payload: SeasonMutationPayload
+  ): Promise<SeasonState> {
+    return requestJson<SeasonState>(`/api/plots/${encodeURIComponent(plotId)}/season`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 }
 

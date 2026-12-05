@@ -1,11 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiClient } from '../api';
-import { DEFAULT_SETTINGS, DEMO_SCENARIOS } from '../config';
+import { DEFAULT_SETTINGS, DEMO_SCENARIOS, SYSTEM_LIMITS } from '../config';
 import { useWebSocket } from '../hooks/useWebSocket';
 import type {
   CommandAction,
+  CommandRequest,
   CommandResponse,
   EventLogItem,
+  SeasonState,
   SystemSettings,
   TelemetryPayload,
   WeatherForecast,
@@ -17,6 +19,8 @@ interface SystemContextValue {
   telemetry: TelemetryPayload | null;
   telemetryLoading: boolean;
   telemetryError: string | null;
+  isTelemetryStale: boolean;
+  telemetryAgeSeconds: number;
   weather: WeatherForecast | null;
   weatherLoading: boolean;
   weatherError: string | null;
@@ -26,19 +30,14 @@ interface SystemContextValue {
   events: EventLogItem[];
   eventsLoading: boolean;
   eventsError: string | null;
+  seasonState: SeasonState | null;
+  seasonLoading: boolean;
   wsStatus: WsConnectionStatus;
   isWsConnected: boolean;
   reconnectAttempt: number;
 
-  // Auth untuk kontrol pompa (token hanya di memori React, BUKAN localStorage)
-  authToken: string | null;
-  isAuthenticated: boolean;
-  authLoading: boolean;
-  authError: string | null;
-  loginControl: (password: string) => Promise<boolean>;
-  logoutControl: () => void;
-
-  // Perintah & respons backend
+  // Perintah & respons backend (tanpa gate login sesuai PRD §2)
+  lastCommandRequest: CommandRequest | null;
   lastCommandResponse: CommandResponse | null;
   commandPending: boolean;
   clearCommandResponse: () => void;
@@ -46,6 +45,8 @@ interface SystemContextValue {
 
   // Refresh & mutasi data
   reloadAll: () => Promise<void>;
+  reloadSeason: () => Promise<void>;
+  setSeasonStateDirect: (next: SeasonState) => void;
   refreshWeather: () => Promise<WeatherForecast>;
   loadEvents: (type?: string) => Promise<void>;
   saveSettings: (nextSettings: SystemSettings) => Promise<SystemSettings>;
@@ -62,6 +63,7 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
   const [telemetry, setTelemetry] = useState<TelemetryPayload | null>(null);
   const [telemetryLoading, setTelemetryLoading] = useState(true);
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [weather, setWeather] = useState<WeatherForecast | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
@@ -75,11 +77,10 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
 
-  // Token autentikasi hanya di state memori React (tidak pernah di localStorage)
-  const [authToken, setAuthToken] = useState<string | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [seasonState, setSeasonState] = useState<SeasonState | null>(null);
+  const [seasonLoading, setSeasonLoading] = useState(true);
 
+  const [lastCommandRequest, setLastCommandRequest] = useState<CommandRequest | null>(null);
   const [lastCommandResponse, setLastCommandResponse] = useState<CommandResponse | null>(null);
   const [commandPending, setCommandPending] = useState(false);
 
@@ -91,6 +92,21 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
     }
     return 's1_auto_fill';
   });
+
+  // Update timer tiap 1 detik untuk menghitung umur data (badge > 30 detik = device hilang)
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const telemetryAgeSeconds = telemetry?.timestamp
+    ? Math.max(0, Math.floor((nowMs - new Date(telemetry.timestamp).getTime()) / 1000))
+    : 0;
+
+  const isTelemetryStale =
+    Boolean(telemetry) &&
+    (telemetry?.device_status === 'OFFLINE' ||
+      telemetryAgeSeconds > SYSTEM_LIMITS.TELEMETRY_STALE_SECONDS);
 
   const handleWsTelemetry = useCallback((payload: TelemetryPayload) => {
     setTelemetry(payload);
@@ -112,6 +128,18 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
       setEventsError(err instanceof Error ? err.message : 'Gagal memuat log kejadian.');
     } finally {
       setEventsLoading(false);
+    }
+  }, []);
+
+  const reloadSeason = useCallback(async () => {
+    setSeasonLoading(true);
+    try {
+      const s = await apiClient.getSeasonState('petak-1');
+      setSeasonState(s);
+    } catch {
+      // Abaikan bila endpoint petak belum tersedia
+    } finally {
+      setSeasonLoading(false);
     }
   }, []);
 
@@ -146,8 +174,9 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
         )
         .finally(() => setSettingsLoading(false)),
       loadEvents(),
+      reloadSeason(),
     ]);
-  }, [loadEvents]);
+  }, [loadEvents, reloadSeason]);
 
   useEffect(() => {
     if (apiClient.isMock && apiClient.applyScenario) {
@@ -161,57 +190,45 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
     void reloadAll();
   }, [reloadAll]);
 
-  const loginControl = useCallback(async (password: string): Promise<boolean> => {
-    setAuthLoading(true);
-    setAuthError(null);
-    try {
-      const res = await apiClient.login(password);
-      setAuthToken(res.token);
-      return true;
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Login kontrol gagal.');
-      return false;
-    } finally {
-      setAuthLoading(false);
-    }
-  }, []);
-
-  const logoutControl = useCallback(() => {
-    setAuthToken(null);
-    setAuthError(null);
-    setLastCommandResponse(null);
-  }, []);
-
   const clearCommandResponse = useCallback(() => {
     setLastCommandResponse(null);
   }, []);
 
   const sendPumpCommand = useCallback(
     async (action: CommandAction, value = true): Promise<CommandResponse> => {
+      const req: CommandRequest = {
+        action,
+        value,
+        command_id: `cmd-${Date.now()}`,
+        season_version: seasonState?.season_version,
+        timestamp: new Date().toISOString(),
+      };
+      setLastCommandRequest(req);
       setCommandPending(true);
       try {
-        const res = await apiClient.sendCommand(
-          { action, value, timestamp: new Date().toISOString() },
-          authToken || ''
-        );
+        const res = await apiClient.sendCommand(req);
         setLastCommandResponse(res);
-        // Sinkronkan telemetri & log terbaru
-        const [latestRes, evtRes] = await Promise.allSettled([
+        const [latestRes, evtRes, seasonRes] = await Promise.allSettled([
           apiClient.getLatest(),
           apiClient.getEvents({ limit: 100 }),
+          apiClient.getSeasonState('petak-1'),
         ]);
         if (latestRes.status === 'fulfilled') setTelemetry(latestRes.value);
         if (evtRes.status === 'fulfilled') setEvents(evtRes.value);
+        if (seasonRes.status === 'fulfilled') setSeasonState(seasonRes.value);
         return res;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Perintah gagal dikirim ke server.';
         const rejected: CommandResponse = {
           accepted: false,
           status: 'rejected',
+          ack_status: 'rejected',
+          command_id: req.command_id,
           message,
           action,
           value,
           state: telemetry?.state,
+          timestamp: new Date().toISOString(),
         };
         setLastCommandResponse(rejected);
         return rejected;
@@ -219,7 +236,7 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
         setCommandPending(false);
       }
     },
-    [authToken, telemetry?.state]
+    [seasonState?.season_version, telemetry?.state]
   );
 
   const refreshWeather = useCallback(async (): Promise<WeatherForecast> => {
@@ -240,57 +257,37 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const saveSettings = useCallback(
-    async (nextSettings: SystemSettings): Promise<SystemSettings> => {
-      setSettingsError(null);
-      const saved = await apiClient.updateSettings(nextSettings, authToken || undefined);
-      setSettings(saved);
-      const latestEvents = await apiClient.getEvents({ limit: 100 });
-      setEvents(latestEvents);
-      return saved;
-    },
-    [authToken]
-  );
-
-  const selectScenario = useCallback(async (scenarioId: string) => {
-    if (!apiClient.isMock || !apiClient.applyScenario) return;
-    apiClient.applyScenario(scenarioId);
-    setActiveScenario(scenarioId);
-
-    const url = new URL(window.location.href);
-    url.searchParams.set('scenario', scenarioId);
-    window.history.replaceState({}, '', url.toString());
-
-    setLastCommandResponse(null);
-    const [latest, wData, evt] = await Promise.all([
-      apiClient.getLatest(),
-      apiClient.getWeather(),
-      apiClient.getEvents({ limit: 100 }),
-    ]);
-    setTelemetry(latest);
-    setWeather(wData);
-    setEvents(evt);
-    setWeatherError(null);
-    setTelemetryError(null);
+  const saveSettings = useCallback(async (nextSettings: SystemSettings): Promise<SystemSettings> => {
+    setSettingsError(null);
+    const saved = await apiClient.updateSettings(nextSettings);
+    setSettings(saved);
+    const latestEvents = await apiClient.getEvents({ limit: 100 });
+    setEvents(latestEvents);
+    return saved;
   }, []);
+
+  const selectScenario = useCallback(
+    async (scenarioId: string) => {
+      if (!apiClient.isMock || !apiClient.applyScenario) return;
+      apiClient.applyScenario(scenarioId);
+      setActiveScenario(scenarioId);
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('scenario', scenarioId);
+      window.history.replaceState({}, '', url.toString());
+
+      await reloadAll();
+    },
+    [reloadAll]
+  );
 
   const simulateWeatherFailure = useCallback(
     async (mode: 'timeout' | 'sensor_mode' | 'stale' | 'normal') => {
       if (!apiClient.isMock || !apiClient.simulateWeatherFailure) return;
       apiClient.simulateWeatherFailure(mode);
-      if (mode !== 'timeout') {
-        const [latest, wData, evt] = await Promise.all([
-          apiClient.getLatest(),
-          apiClient.getWeather(),
-          apiClient.getEvents({ limit: 100 }),
-        ]);
-        setTelemetry(latest);
-        setWeather(wData);
-        setEvents(evt);
-        setWeatherError(null);
-      }
+      await reloadAll();
     },
-    []
+    [reloadAll]
   );
 
   const value: SystemContextValue = {
@@ -298,6 +295,8 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
     telemetry,
     telemetryLoading,
     telemetryError,
+    isTelemetryStale,
+    telemetryAgeSeconds,
     weather,
     weatherLoading,
     weatherError,
@@ -307,20 +306,19 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
     events,
     eventsLoading,
     eventsError,
+    seasonState,
+    seasonLoading,
     wsStatus,
     isWsConnected,
     reconnectAttempt,
-    authToken,
-    isAuthenticated: Boolean(authToken),
-    authLoading,
-    authError,
-    loginControl,
-    logoutControl,
+    lastCommandRequest,
     lastCommandResponse,
     commandPending,
     clearCommandResponse,
     sendPumpCommand,
     reloadAll,
+    reloadSeason,
+    setSeasonStateDirect: setSeasonState,
     refreshWeather,
     loadEvents,
     saveSettings,
@@ -332,10 +330,8 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
   return <SystemContext.Provider value={value}>{children}</SystemContext.Provider>;
 }
 
-export function useSystem(): SystemContextValue {
+export function useSystem() {
   const ctx = useContext(SystemContext);
-  if (!ctx) {
-    throw new Error('useSystem must be used within a SystemProvider');
-  }
+  if (!ctx) throw new Error('useSystem harus digunakan di dalam SystemProvider');
   return ctx;
 }

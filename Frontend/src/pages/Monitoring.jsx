@@ -86,7 +86,7 @@ export default function Monitoring() {
             </Badge>
           </div>
           <h3 className="font-bold text-slate-800 text-sm">HC-SR04</h3>
-          <p className="text-[11px] text-slate-400">Ultrasonik Tabung AWD</p>
+          <p className="text-[11px] text-slate-400">Ultrasonik Tabung Demetra</p>
           <div className="mt-3 flex items-baseline gap-1">
             <span className="text-3xl font-extrabold text-slate-800 font-mono">
               {isOffline ? '-' : formatSignedLevelCm(telemetry.level_cm, 1)}

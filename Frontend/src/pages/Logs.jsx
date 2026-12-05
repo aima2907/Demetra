@@ -8,6 +8,14 @@ import { FileText, Search, RefreshCw } from 'lucide-react';
 
 const EVENT_TYPE_META = {
   ALL: { label: 'Semua Jenis', variant: 'neutral' },
+  pump_on: { label: 'pump_on', variant: 'success' },
+  pump_off: { label: 'pump_off', variant: 'neutral' },
+  rain: { label: 'rain', variant: 'info' },
+  forecast_hold: { label: 'forecast_hold', variant: 'warning' },
+  fault: { label: 'fault', variant: 'danger' },
+  boot: { label: 'boot', variant: 'neutral' },
+  config: { label: 'config', variant: 'info' },
+  device_status: { label: 'device_status', variant: 'neutral' },
   RAIN_DETECTED: { label: 'Hujan Terdeteksi', variant: 'info' },
   PUMP_DEFERRED: { label: 'Pompa Ditunda', variant: 'warning' },
   AUTO_CUT: { label: 'Auto-Cut', variant: 'danger' },
