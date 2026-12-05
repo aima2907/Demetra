@@ -13,6 +13,7 @@ os.environ.setdefault("CONTROL_PASSWORD", "demetra")
 import httpx  # noqa: E402
 
 from app.main import app  # noqa: E402
+from app import config  # noqa: E402
 from app.state import state  # noqa: E402
 
 TELEMETRY = {
@@ -152,6 +153,15 @@ async def main() -> None:
             assert r.status_code == 200, r.text
             r = await c.get("/api/health")
             assert r.status_code == 200 and r.json()["status"] == "ok", r.text
+
+            # WS di root /ws (dipakai useWebSocket.ts) harus menerima snapshot
+            from starlette.testclient import TestClient
+
+            with TestClient(app) as tc:
+                with tc.websocket_connect("/ws") as sock:
+                    frame = sock.receive_json()
+                    assert frame["device_id"] == config.DEVICE_ID, frame
+                    assert "sensor_timestamps" in frame, frame
 
     print("SMOKE OK: semua endpoint sesuai kontrak Frontend")
 

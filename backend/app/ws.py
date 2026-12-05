@@ -9,6 +9,7 @@ class WebSocketManager:
         self._lock = asyncio.Lock()
 
     async def connect(self, ws) -> None:
+        # shortcut: dev, tanpa origin check (PRD §2 tidak memakai multi-user)
         await ws.accept()
         async with self._lock:
             self.clients.add(ws)

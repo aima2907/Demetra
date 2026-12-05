@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, mqtt, weather
-from .api import router
+from .api import router, ws_endpoint
 from .state import state
 
 
@@ -31,6 +31,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(router)
+app.add_api_websocket_route("/ws", ws_endpoint)  # frontend connect ke /ws, bukan /api/ws
 
 
 @app.get("/")

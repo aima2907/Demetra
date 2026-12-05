@@ -375,7 +375,7 @@ async def season_post(plot_id: str, body: SeasonMutation) -> JSONResponse:
     return JSONResponse(SeasonState(**current).model_dump())
 
 
-@router.websocket("/ws")
+@router.websocket("/ws")  # -> /api/ws; frontend memakai /ws (lihat main.py)
 async def ws_endpoint(ws: WebSocket) -> None:
     await manager.connect(ws)
     try:
