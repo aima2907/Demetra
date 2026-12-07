@@ -149,13 +149,8 @@ export default function Overview() {
             </span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="neutral" size="md">
-            Sumber Alat: {seasonState?.deployment_context === 'LAPANGAN' ? 'Lapangan' : 'Miniatur'}
-          </Badge>
-          <Badge variant={seasonState?.active_crop ? 'success' : 'neutral'} size="md">
-            Tanaman: {seasonState?.active_crop_label || 'Petak kosong'}
-          </Badge>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-slate-500 font-medium">Status:</span>
           <Badge variant={hujanEfektifVariant} size="lg" dot>
             {hujanEfektifText}
           </Badge>

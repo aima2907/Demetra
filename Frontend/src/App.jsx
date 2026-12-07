@@ -6,12 +6,10 @@ import Layout from './components/layout/Layout';
 // Pages
 import Overview from './pages/Overview';
 import PumpControl from './pages/PumpControl';
-import Plots from './pages/Plots';
 import Weather from './pages/Weather';
 import History from './pages/History';
 import Logs from './pages/Logs';
 import Settings from './pages/Settings';
-import ForecastEvaluation from './pages/ForecastEvaluation';
 
 export default function App() {
   return (
@@ -22,9 +20,9 @@ export default function App() {
             <Route index element={<Overview />} />
             <Route path="monitoring" element={<Navigate to="/" replace />} />
             <Route path="pump-control" element={<PumpControl />} />
-            <Route path="plots" element={<Plots />} />
+            <Route path="plots" element={<Navigate to="/" replace />} />
             <Route path="weather" element={<Weather />} />
-            <Route path="evaluation" element={<ForecastEvaluation />} />
+            <Route path="evaluation" element={<Navigate to="/weather" replace />} />
             <Route path="history" element={<History />} />
             <Route path="logs" element={<Logs />} />
             <Route path="settings" element={<Settings />} />

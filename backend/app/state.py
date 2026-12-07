@@ -64,14 +64,14 @@ class State:
         self.plot_id: str = "petak-1"
         self.season: dict = {
             "plot_id": self.plot_id,
-            "active_crop": None,
-            "active_crop_label": None,
+            "active_crop": "padi",
+            "active_crop_label": "Padi",
             "season_version": 1,
             "started_at": None,
             "ended_at": None,
             "stop_go_requested": "GO",
             "stop_go_confirmed": "GO",
-            "confirmed_crop_policy": None,
+            "confirmed_crop_policy": "padi",
             "device_id": config.DEVICE_ID,
             "deployment_context": "MINIATUR",
             "pending_confirmation": False,

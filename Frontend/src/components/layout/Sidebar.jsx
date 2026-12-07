@@ -2,10 +2,8 @@ import React, { useState, useRef, useLayoutEffect, useCallback } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
-  Activity, 
   Sliders, 
   CloudSun, 
-  Target,
   History, 
   FileText, 
   Settings, 
@@ -17,9 +15,7 @@ import {
 const MENU_ITEMS = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
   { path: '/pump-control', label: 'Kontrol Pompa', icon: Sliders },
-  { path: '/plots', label: 'Petak & Tanaman', icon: Sprout },
   { path: '/weather', label: 'Monitoring Cuaca', icon: CloudSun },
-  { path: '/evaluation', label: 'Evaluasi Prakiraan', icon: Target },
   { path: '/history', label: 'History', icon: History },
   { path: '/logs', label: 'Logs', icon: FileText },
   { path: '/settings', label: 'Pengaturan', icon: Settings },

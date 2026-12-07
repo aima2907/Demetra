@@ -74,14 +74,10 @@ export default function PumpControl() {
   const activeCropLabel = seasonState?.active_crop_label || 'Petak kosong / belum dicatat';
   const stopGoConfirmed = seasonState?.stop_go_confirmed || telemetry.stop_go_confirmed || 'GO';
 
-  // Penentuan alasan nonaktif tombol pompa (Interlock, Offline, FAULT, Kebijakan Tanaman §9)
+  // Penentuan alasan nonaktif tombol pompa (Interlock, Offline, FAULT)
   const getDisabledReason = (pumpType) => {
     if (isOffline) return 'Perangkat sedang OFFLINE — perintah tidak dapat dikirim.';
     if (isFault) return 'Sistem dalam status FAULT — lakukan Reset fault terlebih dahulu.';
-    if (!activeCrop) return 'Petak kosong atau belum dicatat — kedua pompa dinonaktifkan.';
-    if (pumpType === 'inflow' && activeCrop !== 'padi') {
-      return `Kebijakan ${activeCropLabel}: hanya mengizinkan Buang sekarang untuk genangan.`;
-    }
     if (pumpType === 'inflow' && telemetry.pump_out) {
       return 'Dinonaktifkan oleh interlock: Pompa Buang sedang menyala.';
     }
@@ -120,14 +116,9 @@ export default function PumpControl() {
           <div className="text-xs space-y-1">
             <h3 className="font-bold text-sky-950">Aturan Pengoperasian & Keselamatan Pompa</h3>
             <p className="text-sky-800">
-              • <strong>Kebijakan Tanaman ({activeCropLabel}):</strong>{' '}
-              {!activeCrop
-                ? 'Petak kosong — kedua pompa dinonaktifkan.'
-                : activeCrop === 'padi'
-                ? 'Demetra Padi aktif — Isi sekarang & Buang sekarang diizinkan.'
-                : 'Mode Palawija — hanya Buang sekarang untuk genangan yang diizinkan.'}
+              • <strong>Interlock Pompa:</strong> Pompa Isi dan Pompa Buang tidak dapat menyala bersamaan.
               <br />
-              • <strong>Interlock &amp; Watchdog {thresholds.max_runtime_minutes} Menit:</strong> Pompa Isi dan Buang tidak dapat menyala bersamaan; STOP selalu diprioritaskan.
+              • <strong>Auto-Cutoff {thresholds.manual_timeout_seconds} Detik &amp; Watchdog {thresholds.max_runtime_minutes} Menit:</strong> Kontrol manual otomatis kembali ke AUTO dan berhenti jika melewati batas aman; STOP selalu diprioritaskan.
             </p>
           </div>
         </div>

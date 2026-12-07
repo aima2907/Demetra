@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSystem } from '../context/SystemContext';
 import Card from '../components/common/Card';
 import Badge from '../components/common/Badge';
+import PlantingAdviceCard from '../components/cards/PlantingAdviceCard';
 import { LoadingState, ErrorState, EmptyState } from '../components/common/StatusStates';
 import { AWD_THRESHOLDS, SYSTEM_LIMITS } from '../config';
 import { formatDateTimeWIB } from '../utils/formatters';
@@ -385,6 +386,9 @@ export default function Weather() {
           </div>
         </section>
       )}
+
+      {/* Saran Tanam Ringkas berbasis Sensor 14 Hari & Cuaca BMKG */}
+      <PlantingAdviceCard isMockMode={isMockMode} />
 
       {/* Atribusi resmi BMKG (PRD §7) */}
       <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">

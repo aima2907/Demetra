@@ -16,19 +16,11 @@ const PAGE_META = {
   },
   '/pump-control': {
     title: 'Kontrol Pompa',
-    subtitle: 'Pengendalian STOP/GO dan manual Pompa Inflow & Outflow dengan pelacakan ACK'
-  },
-  '/plots': {
-    title: 'Petak & Tanaman',
-    subtitle: 'Profil petak, perbandingan 4 komoditas, serta manajemen musim tanam'
+    subtitle: 'Pengendalian manual & STOP darurat Pompa Inflow dan Pompa Outflow'
   },
   '/weather': {
     title: 'Monitoring Cuaca',
     subtitle: 'Integrasi prakiraan cuaca BMKG & Open-Meteo untuk keputusan irigasi'
-  },
-  '/evaluation': {
-    title: 'Evaluasi Prakiraan Cuaca',
-    subtitle: 'Perbandingan akurasi prakiraan cuaca terhadap sensor hujan fisik untuk bab pengujian'
   },
   '/history': {
     title: 'Riwayat Sensor',
