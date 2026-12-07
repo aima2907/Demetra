@@ -113,8 +113,23 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
     setTelemetryError(null);
   }, []);
 
+  const handleWsDeviceStatus = useCallback((online: boolean) => {
+    setTelemetry((prev) =>
+      prev ? { ...prev, device_status: online ? 'ONLINE' : 'OFFLINE' } : prev
+    );
+  }, []);
+
+  const handleWsWeatherUpdate = useCallback((data: Record<string, unknown>) => {
+    setWeather((prev) => (prev ? { ...prev, ...data } : prev));
+  }, []);
+
+  const reloadAllRef = React.useRef<() => void>(() => {});
+
   const { wsStatus, isWsConnected, reconnectAttempt } = useWebSocket({
     onMessage: handleWsTelemetry,
+    onDeviceStatus: handleWsDeviceStatus,
+    onWeatherUpdate: handleWsWeatherUpdate,
+    onReconnect: () => reloadAllRef.current(),
     enabled: true,
   });
 
@@ -177,6 +192,10 @@ export function SystemProvider({ children }: { children: React.ReactNode }) {
       reloadSeason(),
     ]);
   }, [loadEvents, reloadSeason]);
+
+  reloadAllRef.current = () => {
+    void reloadAll();
+  };
 
   useEffect(() => {
     if (apiClient.isMock && apiClient.applyScenario) {

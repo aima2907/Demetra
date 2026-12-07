@@ -20,26 +20,28 @@ export default function Header({ title, subtitle }) {
   const isFault = currentState === 'FAULT';
 
   return (
-    <header className="bg-slate-50 border-b border-slate-200/80 px-4 md:px-6 py-4 sticky top-0 z-20">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <header className="bg-slate-50 border-b border-slate-200/80 px-4 md:px-6 lg:px-8 py-4 sticky top-0 z-20">
+      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
         {/* Title & Subtitle */}
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight truncate">
               {title}
             </h1>
             <StateBadge state={currentState} size="sm" />
           </div>
           {subtitle && (
-            <p className="text-xs md:text-sm text-slate-500 mt-0.5">{subtitle}</p>
+            <p className="text-xs md:text-sm text-slate-500 mt-0.5 truncate" title={subtitle}>
+              {subtitle}
+            </p>
           )}
         </div>
 
         {/* Status Indicators & Emergency Button */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
           {/* ESP8266 Status (LWT) */}
           <div
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs shadow-xs ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs shadow-xs whitespace-nowrap ${
               isOffline
                 ? 'bg-rose-50 border-rose-200 text-rose-800'
                 : 'bg-white border-slate-200/90 text-slate-700'
@@ -66,7 +68,7 @@ export default function Header({ title, subtitle }) {
           </div>
 
           {/* WebSocket Stream Status */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/90 text-xs shadow-xs">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/90 text-xs shadow-xs whitespace-nowrap">
             {isWsConnected ? (
               <Wifi className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
@@ -87,7 +89,7 @@ export default function Header({ title, subtitle }) {
           </div>
 
           {/* Sumber Data Badge */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/90 text-xs shadow-xs">
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/90 text-xs shadow-xs whitespace-nowrap">
             <Radio className="w-3.5 h-3.5 text-slate-500" />
             <span className="text-slate-500">Sumber:</span>
             <span
@@ -100,7 +102,7 @@ export default function Header({ title, subtitle }) {
           </div>
 
           {/* Last Updated Time WIB */}
-          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-500 shadow-xs">
+          <div className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-500 shadow-xs whitespace-nowrap">
             <Clock className="w-3.5 h-3.5 text-slate-400" />
             <span>Pembaruan:</span>
             <span className="font-mono font-medium text-slate-700">
@@ -111,7 +113,7 @@ export default function Header({ title, subtitle }) {
           {/* Emergency Stop Button (STOP selalu aktif walau offline sesuai PRD §10) */}
           <button
             onClick={() => sendPumpCommand('stop', true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors shadow-xs active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors shadow-xs active:scale-95 whitespace-nowrap shrink-0"
             title="Hentikan paksa kedua pompa segera (STOP)"
           >
             <AlertOctagon className="w-3.5 h-3.5" />

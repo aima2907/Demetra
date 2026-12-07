@@ -5,7 +5,6 @@ import Layout from './components/layout/Layout';
 
 // Pages
 import Overview from './pages/Overview';
-import Monitoring from './pages/Monitoring';
 import PumpControl from './pages/PumpControl';
 import Plots from './pages/Plots';
 import Weather from './pages/Weather';
@@ -21,7 +20,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Layout />}>
             <Route index element={<Overview />} />
-            <Route path="monitoring" element={<Monitoring />} />
+            <Route path="monitoring" element={<Navigate to="/" replace />} />
             <Route path="pump-control" element={<PumpControl />} />
             <Route path="plots" element={<Plots />} />
             <Route path="weather" element={<Weather />} />

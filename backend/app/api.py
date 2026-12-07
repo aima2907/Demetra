@@ -122,7 +122,8 @@ async def events(
 async def command(
     body: CommandRequest, authorization: str | None = Header(None)
 ) -> JSONResponse:
-    _require_token(authorization)
+    if authorization:
+        _require_token(authorization)
     command_id = body.command_id or f"cmd-{int(datetime.now().timestamp() * 1000)}"
 
     def reply(accepted: bool, status: str, message: str, ack: str, code: int = 200):

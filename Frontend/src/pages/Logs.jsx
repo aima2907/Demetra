@@ -25,26 +25,40 @@ const EVENT_TYPE_META = {
   PUMP_AUTO: { label: 'Otomatisasi Pompa', variant: 'success' },
 };
 
+const LOG_TIME_RANGES = [
+  { id: 'ALL', label: 'Semua Waktu', hours: null },
+  { id: '1h', label: '1 Jam Terakhir', hours: 1 },
+  { id: '6h', label: '6 Jam Terakhir', hours: 6 },
+  { id: '24h', label: '24 Jam Terakhir', hours: 24 },
+  { id: '7d', label: '7 Hari Terakhir', hours: 24 * 7 },
+];
+
 export default function Logs() {
   const { events, eventsLoading, eventsError, loadEvents } = useSystem();
   const [selectedType, setSelectedType] = useState('ALL');
+  const [selectedRange, setSelectedRange] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredLogs = useMemo(() => {
+    const rangeCfg = LOG_TIME_RANGES.find((r) => r.id === selectedRange);
+    const cutoff = rangeCfg?.hours ? Date.now() - rangeCfg.hours * 3600 * 1000 : null;
+
     const sorted = [...events].sort(
       (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
     );
     return sorted.filter((item) => {
+      if (cutoff && new Date(item.timestamp).getTime() < cutoff) return false;
       if (selectedType !== 'ALL' && item.type !== selectedType) return false;
       if (!searchQuery) return true;
       const q = searchQuery.toLowerCase();
       return (
         item.message?.toLowerCase().includes(q) ||
         item.type?.toLowerCase().includes(q) ||
+        (item.mode || '').toLowerCase().includes(q) ||
         (EVENT_TYPE_META[item.type]?.label || '').toLowerCase().includes(q)
       );
     });
-  }, [events, selectedType, searchQuery]);
+  }, [events, selectedType, selectedRange, searchQuery]);
 
   return (
     <div className="space-y-6">
@@ -70,6 +84,19 @@ export default function Logs() {
               {Object.entries(EVENT_TYPE_META).map(([key, meta]) => (
                 <option key={key} value={key}>
                   {meta.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter rentang waktu"
+              value={selectedRange}
+              onChange={(e) => setSelectedRange(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            >
+              {LOG_TIME_RANGES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
                 </option>
               ))}
             </select>
@@ -119,6 +146,8 @@ export default function Logs() {
                   <th className="py-3 px-4 whitespace-nowrap">Waktu (WIB)</th>
                   <th className="py-3 px-4 whitespace-nowrap">Jenis</th>
                   <th className="py-3 px-4">Pesan</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Mode</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Ref. Telemetry</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -139,6 +168,12 @@ export default function Logs() {
                       </td>
                       <td className="py-3 px-4 text-slate-800 font-medium leading-relaxed">
                         {log.message}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
+                        {log.mode || '-'}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
+                        {log.telemetry_id ?? log.id}
                       </td>
                     </tr>
                   );

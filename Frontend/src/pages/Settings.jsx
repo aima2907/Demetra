@@ -413,6 +413,15 @@ export default function Settings() {
             </div>
           </div>
 
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Parameter firmware (§5): <span className="font-mono">target_cm: {thresholds.target_cm ?? thresholds.fill_off_cm}</span> ·{' '}
+              <span className="font-mono">min_on_ms: {thresholds.min_on_ms ?? 10000}</span> ·{' '}
+              <span className="font-mono">min_off_ms: {thresholds.min_off_ms ?? 30000}</span> ·{' '}
+              <span className="font-mono">max_runtime_ms: {thresholds.max_runtime_ms ?? 900000}</span>
+            </span>
+          </div>
+
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
@@ -469,31 +478,31 @@ export default function Settings() {
             {[
               {
                 key: 'soil_dry',
-                label: 'soil_dry (ADC Udara Kering)',
+                label: 'soil_dry_adc (ADC Udara Kering)',
                 hint: `Default: ${DEFAULT_CALIBRATION.soil_dry} · Terbaca: ${telemetry?.raw?.soil_adc ?? '-'}`,
                 step: '1',
               },
               {
                 key: 'soil_wet',
-                label: 'soil_wet (ADC Tanah Jenuh)',
+                label: 'soil_wet_adc (ADC Tanah Jenuh)',
                 hint: `Default: ${DEFAULT_CALIBRATION.soil_wet} · Terbaca: ${telemetry?.raw?.soil_adc ?? '-'}`,
                 step: '1',
               },
               {
                 key: 'offset_dasar',
-                label: 'offset_dasar (cm dari HC-SR04 ke dasar)',
+                label: 'offset_dasar_cm (cm dari HC-SR04 ke dasar)',
                 hint: `Default: ${DEFAULT_CALIBRATION.offset_dasar} cm · Jarak terbaca: ${telemetry?.raw?.ultrasonic_distance_cm ?? '-'} cm`,
                 step: '0.1',
               },
               {
                 key: 'rain_threshold',
-                label: 'rain_threshold (% skala AO hujan)',
+                label: 'rain_threshold_adc (% skala AO hujan)',
                 hint: `Default: ${DEFAULT_CALIBRATION.rain_threshold}% · AO terbaca: ${telemetry?.rain_ao_pct ?? '-'}%`,
                 step: '1',
               },
               {
                 key: 'flow_lpm',
-                label: 'flow_lpm (Debit Pompa L/menit)',
+                label: 'pump_flow_lpm (Debit Pompa L/menit)',
                 hint: `Default: ${DEFAULT_CALIBRATION.flow_lpm} L/mnt`,
                 step: '0.1',
               },

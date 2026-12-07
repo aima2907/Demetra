@@ -304,41 +304,33 @@ export default function PumpControl() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-slate-400 uppercase font-bold text-[10px] block">
-              1. Permintaan Terkirim
+              Interlock Pompa
             </span>
-            <span className="font-bold text-slate-700 text-sm mt-0.5 block">
-              {lastCommandRequest
-                ? `${lastCommandRequest.action} (${String(lastCommandRequest.value)})`
-                : 'Belum ada perintah'}
-            </span>
+            <span className="font-bold text-emerald-700 text-sm mt-0.5 block">Aktif</span>
             <p className="text-slate-500 mt-1">
-              {lastCommandRequest
-                ? `ID: ${lastCommandRequest.command_id} · ${formatTimeWIB(lastCommandRequest.timestamp)} WIB`
-                : 'Kirim perintah manual atau STOP/GO untuk melacak status.'}
+              Pompa Isi dan Pompa Buang tidak dapat menyala bersamaan.
             </p>
           </div>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-slate-400 uppercase font-bold text-[10px] block">
-              2. ACK Perangkat
+              Watchdog Runtime
             </span>
             <span className="font-bold text-slate-700 text-sm mt-0.5 block">
-              {lastCommandResponse
-                ? `${lastCommandResponse.ack_status || lastCommandResponse.status}`
-                : 'Menunggu ACK'}
+              {telemetry.pump_runtime_s || 0} detik (batas {thresholds.max_runtime_minutes} menit)
             </span>
             <p className="text-slate-500 mt-1">
-              {lastCommandResponse?.message || 'Kontrak ACK penuh memerlukan pembaruan firmware (§8).'}
+              Otomatis memicu auto-cut dan FAULT bila pompa hidup terus melampaui batas.
             </p>
           </div>
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-slate-400 uppercase font-bold text-[10px] block">
-              3. Telemetri Relay Terakhir
+              Telemetri Terakhir
             </span>
             <span className="font-bold text-slate-700 text-sm mt-0.5 block">
-              Isi: {telemetry.pump_in ? 'ON' : 'OFF'} · Buang: {telemetry.pump_out ? 'ON' : 'OFF'}
+              {formatTimeWIB(telemetry.timestamp)} (umur {telemetryAgeSeconds}d)
             </span>
             <p className="text-slate-500 mt-1">
-              {formatTimeWIB(telemetry.timestamp)} WIB (umur {telemetryAgeSeconds}d) · Relay menyatakan keluaran yang diperintahkan; aliran fisik dinilai saat demo.
+              Isi: {telemetry.pump_in ? 'ON' : 'OFF'} · Buang: {telemetry.pump_out ? 'ON' : 'OFF'} · Kebijakan: {activeCropLabel}
             </p>
           </div>
         </div>

@@ -130,8 +130,8 @@ export default function ForecastEvaluation() {
         <>
           {/* Jendela Waktu, Jumlah Sampel, Catatan Akademik & Precision/Recall */}
           <Card>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-              <div className="space-y-1.5 text-xs">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-4 border-b border-slate-100">
+              <div className="space-y-2.5 text-xs min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="info" size="sm">
                     Jendela Waktu: {data.window_label}
@@ -139,13 +139,15 @@ export default function ForecastEvaluation() {
                   <Badge variant="neutral" size="sm">
                     Jumlah Sampel: {data.total_samples}
                   </Badge>
+                  <span className="text-slate-500 font-mono text-[11px] bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 rounded-lg">
+                    {formatDateTimeWIB(data.from)} &mdash; {formatDateTimeWIB(data.to)}
+                  </span>
                 </div>
-                <p className="text-slate-500 font-mono">
-                  {formatDateTimeWIB(data.from)} &mdash; {formatDateTimeWIB(data.to)}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/90 text-amber-900 font-medium">
                   <Info className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                  <span>Catatan: sampel kecil, bukan klaim akurasi</span>
+                  <span>
+                    Catatan: {data.note || 'Sampel kecil, bukan klaim akurasi statistik jangka panjang.'}
+                  </span>
                 </div>
               </div>
 

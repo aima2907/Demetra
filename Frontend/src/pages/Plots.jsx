@@ -217,43 +217,6 @@ export default function Plots() {
               </div>
 
               <div>
-                <label htmlFor="plot-adm4" className="block font-semibold text-zinc-800 mb-1">
-                  Kode ADM4 Desa
-                </label>
-                <input
-                  id="plot-adm4"
-                  type="text"
-                  value={profile.adm4}
-                  onChange={(e) => setProfile({ ...profile, adm4: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-mono"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="plot-lat" className="block font-semibold text-zinc-800 mb-1">
-                  Latitude / Longitude
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    id="plot-lat"
-                    type="number"
-                    step="0.0001"
-                    value={profile.latitude}
-                    onChange={(e) => setProfile({ ...profile, latitude: Number(e.target.value) })}
-                    className="w-full px-2.5 py-2 rounded-md border border-zinc-300 bg-[#fafaf8] tabular-nums"
-                  />
-                  <input
-                    aria-label="Longitude"
-                    type="number"
-                    step="0.0001"
-                    value={profile.longitude}
-                    onChange={(e) => setProfile({ ...profile, longitude: Number(e.target.value) })}
-                    className="w-full px-2.5 py-2 rounded-md border border-zinc-300 bg-[#fafaf8] tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div>
                 <label htmlFor="plot-month" className="block font-semibold text-zinc-800 mb-1">
                   Bulan Rencana Tanam
                 </label>
@@ -264,21 +227,6 @@ export default function Plots() {
                   onChange={(e) => setProfile({ ...profile, planned_month: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 tabular-nums"
                 />
-              </div>
-
-              <div>
-                <label htmlFor="plot-context" className="block font-semibold text-zinc-800 mb-1">
-                  Konteks Pemasangan Alat
-                </label>
-                <select
-                  id="plot-context"
-                  value={profile.deployment_context}
-                  onChange={(e) => setProfile({ ...profile, deployment_context: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                >
-                  <option value="MINIATUR">Miniatur (Bak Demo)</option>
-                  <option value="LAPANGAN">Lapangan (Terpasang di Petak)</option>
-                </select>
               </div>
 
               <div>

@@ -3,16 +3,31 @@ import { apiClient } from '../api';
 import { ENV_CONFIG, TIMING_CONFIG } from '../config';
 import type { TelemetryPayload, WsConnectionStatus } from '../types/awd';
 
+interface WsTypedMessage {
+  type?: 'telemetry' | 'device' | 'weather';
+  data?: unknown;
+}
+
 interface UseWebSocketOptions {
   onMessage: (payload: TelemetryPayload) => void;
+  onDeviceStatus?: (online: boolean) => void;
+  onWeatherUpdate?: (data: Record<string, unknown>) => void;
+  onReconnect?: () => void;
   enabled?: boolean;
 }
 
 /**
  * Hook tunggal WebSocket dengan auto-reconnect exponential backoff dan indikator status.
- * Saat VITE_USE_MOCK=true, mengalirkan tick simulasi dari mockClient secara konsisten.
+ * Mendukung frame bertipe PRD §7 ({ type: 'telemetry' | 'device' | 'weather', data })
+ * maupun payload TelemetryPayload langsung, serta memicu onReconnect saat pulih.
  */
-export function useWebSocket({ onMessage, enabled = true }: UseWebSocketOptions) {
+export function useWebSocket({
+  onMessage,
+  onDeviceStatus,
+  onWeatherUpdate,
+  onReconnect,
+  enabled = true,
+}: UseWebSocketOptions) {
   const [status, setStatus] = useState<WsConnectionStatus>(
     apiClient.isMock ? 'CONNECTED' : 'CONNECTING'
   );
@@ -20,6 +35,12 @@ export function useWebSocket({ onMessage, enabled = true }: UseWebSocketOptions)
 
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
+  const onDeviceStatusRef = useRef(onDeviceStatus);
+  onDeviceStatusRef.current = onDeviceStatus;
+  const onWeatherUpdateRef = useRef(onWeatherUpdate);
+  onWeatherUpdateRef.current = onWeatherUpdate;
+  const onReconnectRef = useRef(onReconnect);
+  onReconnectRef.current = onReconnect;
 
   useEffect(() => {
     if (!enabled) {
@@ -41,6 +62,7 @@ export function useWebSocket({ onMessage, enabled = true }: UseWebSocketOptions)
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let unmounted = false;
     let attempts = 0;
+    let hasConnectedOnce = false;
 
     const resolveWsUrl = () => {
       if (ENV_CONFIG.WS_URL) return ENV_CONFIG.WS_URL;
@@ -57,16 +79,32 @@ export function useWebSocket({ onMessage, enabled = true }: UseWebSocketOptions)
 
         ws.onopen = () => {
           if (unmounted) return;
+          const isReconnecting = hasConnectedOnce;
+          hasConnectedOnce = true;
           attempts = 0;
           setReconnectAttempt(0);
           setStatus('CONNECTED');
+          if (isReconnecting && onReconnectRef.current) {
+            onReconnectRef.current();
+          }
         };
 
         ws.onmessage = (event) => {
           if (unmounted) return;
           try {
-            const data = JSON.parse(event.data) as TelemetryPayload;
-            onMessageRef.current(data);
+            const parsed = JSON.parse(event.data) as WsTypedMessage & TelemetryPayload;
+            if (parsed && typeof parsed === 'object' && 'type' in parsed && 'data' in parsed) {
+              if (parsed.type === 'telemetry' && parsed.data) {
+                onMessageRef.current(parsed.data as TelemetryPayload);
+              } else if (parsed.type === 'device' && parsed.data && onDeviceStatusRef.current) {
+                const d = parsed.data as { online?: boolean };
+                onDeviceStatusRef.current(Boolean(d.online));
+              } else if (parsed.type === 'weather' && parsed.data && onWeatherUpdateRef.current) {
+                onWeatherUpdateRef.current(parsed.data as Record<string, unknown>);
+              }
+              return;
+            }
+            onMessageRef.current(parsed as TelemetryPayload);
           } catch {
             // Abaikan frame JSON tidak valid
           }

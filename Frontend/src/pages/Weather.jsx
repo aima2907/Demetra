@@ -17,6 +17,7 @@ import {
   Cpu,
   AlertCircle,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 
 function WeatherSlotIcon({ icon, isRain }) {
@@ -384,6 +385,22 @@ export default function Weather() {
           </div>
         </section>
       )}
+
+      {/* Atribusi resmi BMKG (PRD §7) */}
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>
+          Atribusi sumber data: <strong className="text-slate-700">Badan Meteorologi, Klimatologi, dan Geofisika (BMKG)</strong> &amp; Open-Meteo.
+        </span>
+        <a
+          href="https://data.bmkg.go.id/prakiraan-cuaca/"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline"
+        >
+          <span>Dokumentasi resmi BMKG</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </div>
     </div>
   );
 }

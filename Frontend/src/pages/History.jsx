@@ -20,11 +20,12 @@ import {
   ChevronRight,
   Droplet,
   Layers,
+  Thermometer,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -256,13 +257,7 @@ export default function History() {
 
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartPoints} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="histWater" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0284c7" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#0284c7" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
+                  <LineChart data={chartPoints} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="xLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={24} />
                     <YAxis
@@ -307,16 +302,15 @@ export default function History() {
                     <ReferenceLine y={thresholds.fill_off_cm} stroke="#16a34a" strokeDasharray="4 4" />
                     <ReferenceLine y={thresholds.drain_on_cm} stroke="#d97706" strokeDasharray="4 4" />
 
-                    <Area
+                    <Line
                       type="monotone"
                       dataKey="level_cm"
                       stroke="#0284c7"
                       strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#histWater)"
+                      dot={false}
                       connectNulls={false}
                     />
-                  </AreaChart>
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
               <div className="mt-2 text-[11px] text-slate-400 flex flex-wrap justify-between gap-2">
@@ -342,13 +336,7 @@ export default function History() {
 
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartPoints} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="histSoil" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#d97706" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#d97706" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
+                  <LineChart data={chartPoints} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="xLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={24} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#94a3b8' }} />
@@ -390,16 +378,15 @@ export default function History() {
                       stroke="#d97706"
                       strokeDasharray="4 4"
                     />
-                    <Area
+                    <Line
                       type="monotone"
                       dataKey="soil_pct"
                       stroke="#d97706"
                       strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#histSoil)"
+                      dot={false}
                       connectNulls={false}
                     />
-                  </AreaChart>
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
               <div className="mt-2 text-[11px] text-slate-400 flex justify-between">
@@ -408,6 +395,67 @@ export default function History() {
               </div>
             </Card>
           </div>
+
+          {/* Grafik Suhu (°C) & Kelembapan Udara RH (%) — PRD §10 */}
+          <Card>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Thermometer className="w-4 h-4 text-rose-600" />
+                <h3 className="font-bold text-slate-800 text-sm">
+                  Grafik Suhu Udara (°C) &amp; Kelembapan Relatif RH (%)
+                </h3>
+              </div>
+              <span className="text-[11px] text-slate-400 font-mono">
+                {HISTORY_RANGES.find((r) => r.id === timeRange)?.label}
+              </span>
+            </div>
+
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartPoints} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="xLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={24} />
+                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '11px',
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="temp_c"
+                    name="Suhu (°C)"
+                    stroke="#e11d48"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="rh_pct"
+                    name="RH (%)"
+                    stroke="#0f766e"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-2 text-[11px] text-slate-400 flex flex-wrap gap-4">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 border-t-2 border-rose-600" />
+                <span>Suhu (°C)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 border-t-2 border-teal-700" />
+                <span>Kelembapan Udara RH (%)</span>
+              </span>
+            </div>
+          </Card>
 
           {/* Tabel Data */}
           <Card>

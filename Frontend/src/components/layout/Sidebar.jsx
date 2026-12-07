@@ -16,7 +16,6 @@ import {
 
 const MENU_ITEMS = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
-  { path: '/monitoring', label: 'Monitoring Sensor', icon: Activity },
   { path: '/pump-control', label: 'Kontrol Pompa', icon: Sliders },
   { path: '/plots', label: 'Petak & Tanaman', icon: Sprout },
   { path: '/weather', label: 'Monitoring Cuaca', icon: CloudSun },
