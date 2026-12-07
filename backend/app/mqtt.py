@@ -1,6 +1,8 @@
 """Bridge MQTT ke ESP8266 (paho-mqtt). Gagal broker tidak boleh menjatuhkan backend (NFR-5)."""
 import asyncio
 import json
+import ssl
+import threading
 
 import paho.mqtt.client as mqtt
 
@@ -17,6 +19,9 @@ TOPIC_FORECAST = f"{BASE}/forecast"
 _client: mqtt.Client | None = None
 _loop: asyncio.AbstractEventLoop | None = None
 _connected = asyncio.Event()
+_connected_lock = threading.Lock()
+_is_connected = False
+_last_connect_error: str | None = None
 
 
 def topic(kind: str) -> str:
@@ -30,10 +35,35 @@ async def publish(kind: str, payload: dict, retain: bool = False) -> bool:
     return info.rc == mqtt.MQTT_ERR_SUCCESS
 
 
+def is_connected() -> bool:
+    with _connected_lock:
+        return _client is not None and _is_connected
+
+
+def connection_error() -> str | None:
+    with _connected_lock:
+        return _last_connect_error
+
+
+def _set_connected(value: bool, error: str | None = None) -> None:
+    global _is_connected, _last_connect_error
+    with _connected_lock:
+        _is_connected = value
+        _last_connect_error = error
+
+
 def _on_connect(client, userdata, flags, rc, properties=None):
+    if rc != mqtt.MQTT_ERR_SUCCESS:
+        _set_connected(False, f"CONNACK rc={rc}")
+        return
+    _set_connected(True)
     client.subscribe([(TOPIC_TELEMETRY, 0), (TOPIC_STATUS, 0)])
     if _loop is not None:
         _loop.call_soon_threadsafe(_connected.set)
+
+
+def _on_disconnect(client, userdata, flags, rc, properties=None):
+    _set_connected(False, f"disconnect rc={rc}" if rc else None)
 
 
 def _apply_telemetry(payload: dict) -> dict:
@@ -139,9 +169,14 @@ def start() -> None:
     if not config.MQTT_ENABLED:
         return
     _loop = asyncio.get_event_loop()
-    _client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    _client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=config.MQTT_CLIENT_ID)
     _client.on_connect = _on_connect
+    _client.on_disconnect = _on_disconnect
     _client.on_message = _on_message
+    if config.MQTT_USERNAME or config.MQTT_PASSWORD:
+        _client.username_pw_set(config.MQTT_USERNAME, config.MQTT_PASSWORD)
+    if config.MQTT_USE_TLS:
+        _client.tls_set_context(ssl.create_default_context())
     try:
         _client.connect_async(config.MQTT_BROKER, config.MQTT_PORT, 60)
         _client.loop_start()

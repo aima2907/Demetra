@@ -57,10 +57,14 @@ async def health() -> dict:
     return {
         "status": "ok",
         "broker": config.MQTT_BROKER,
+        "broker_port": config.MQTT_PORT,
+        "broker_tls": config.MQTT_USE_TLS,
         "device_id": config.DEVICE_ID,
         "device_status": t["device_status"],
         "snapshot_age_seconds": max(0, age),
         "mqtt_enabled": config.MQTT_ENABLED,
+        "mqtt_connected": mqtt.is_connected(),
+        "mqtt_connection_error": mqtt.connection_error(),
     }
 
 

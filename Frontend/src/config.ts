@@ -174,9 +174,9 @@ export const DEMO_SCENARIOS = [
 export const WEATHER_LOCATION = {
   province: 'Jawa Timur',
   regency: 'Kabupaten Lamongan',
-  district: 'Kecamatan Maduran',
-  village: 'Desa Duriwetan',
-  adm4: '35.24.10.2001',
-  latitude: -7.112,
-  longitude: 112.415,
+  district: 'Kecamatan Sukodadi',
+  village: 'Desa Sukodadi',
+  adm4: '35.24.17.2007',
+  latitude: -7.0949704442,
+  longitude: 112.3256856785,
 } as const;

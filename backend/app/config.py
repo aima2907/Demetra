@@ -11,6 +11,10 @@ DEVICE_ID = os.getenv("DEVICE_ID", "sawah01")
 MQTT_BROKER = os.getenv("MQTT_BROKER", "localhost")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
 MQTT_ENABLED = os.getenv("MQTT_ENABLED", "true").lower() != "false"
+MQTT_USE_TLS = os.getenv("MQTT_USE_TLS", "false").lower() not in ("0", "false", "no", "off")
+MQTT_USERNAME = os.getenv("MQTT_USERNAME") or None
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD") or None
+MQTT_CLIENT_ID = os.getenv("MQTT_CLIENT_ID", "demetra-backend")
 
 DB_PATH = os.getenv("DB_PATH", str(BASE_DIR / "awd.db"))
 
@@ -18,11 +22,11 @@ CONTROL_PASSWORD = os.getenv("CONTROL_PASSWORD", "demetra")
 JWT_SECRET = os.getenv("JWT_SECRET", "demetra-dev-secret-ganti-di-produksi-32b")
 TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", "3600"))
 
-ADM4 = os.getenv("ADM4", "35.24.10.2001")
-LATITUDE = float(os.getenv("LATITUDE", "-7.112"))
-LONGITUDE = float(os.getenv("LONGITUDE", "112.415"))
+ADM4 = os.getenv("ADM4", "35.24.17.2007")
+LATITUDE = float(os.getenv("LATITUDE", "-7.0949704442"))
+LONGITUDE = float(os.getenv("LONGITUDE", "112.3256856785"))
 LOCATION_LABEL = os.getenv(
-    "LOCATION_LABEL", "Desa Duriwetan, Kecamatan Maduran, Kabupaten Lamongan"
+    "LOCATION_LABEL", "Desa Sukodadi, Kecamatan Sukodadi, Kabupaten Lamongan"
 )
 WEATHER_TIMEOUT_SECONDS = float(os.getenv("WEATHER_TIMEOUT_SECONDS", "5"))
 WEATHER_REFRESH_MINUTES = int(os.getenv("WEATHER_REFRESH_MINUTES", "30"))
